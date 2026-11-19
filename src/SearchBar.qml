@@ -1,0 +1,213 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Controls.Material
+
+Item {
+    id: root
+    objectName: "searchBar"
+    implicitHeight: bar.height
+    property alias field: input
+    property int highlighted: -1
+    property color foreground: "#e9e9ec"
+    property color hint: "#9898a2"
+    property color surface: "#17171b"
+    property color line: "#2a2a33"
+    property color accent: theme.accent
+
+    signal searchRequested(string word)
+
+    readonly property bool suggestionsOpen: backend.suggestions.length > 0 && input.activeFocus
+
+    function focusField() {
+        input.forceActiveFocus()
+        input.selectAll()
+    }
+
+    function setText(text) {
+        input.text = text
+    }
+
+    function submit(text) {
+        const word = (text || "").trim()
+        if (word.length === 0)
+            return
+        highlighted = -1
+        backend.clearSuggestions()
+        root.searchRequested(word)
+    }
+
+    Connections {
+        target: backend
+        function onSuggestionsChanged() {
+            root.highlighted = -1
+        }
+    }
+
+    Rectangle {
+        id: bar
+        width: parent.width
+        height: 52
+        radius: Math.min(12, theme.radius)
+        color: root.surface
+        border.width: 1
+        border.color: input.activeFocus ? root.accent : root.line
+
+        Canvas {
+            id: magnifier
+            width: 19
+            height: 19
+            anchors.left: parent.left
+            anchors.leftMargin: 16
+            anchors.verticalCenter: parent.verticalCenter
+
+            onPaint: {
+                const ctx = getContext("2d")
+                ctx.reset()
+                ctx.strokeStyle = root.hint
+                ctx.lineWidth = 1.7
+                ctx.beginPath()
+                ctx.arc(7.2, 7.2, 5.2, 0, Math.PI * 2)
+                ctx.moveTo(11.2, 11.2)
+                ctx.lineTo(16, 16)
+                ctx.stroke()
+            }
+
+            Connections {
+                target: root
+                function onHintChanged() { magnifier.requestPaint() }
+            }
+        }
+
+        Text {
+            id: prefix
+            anchors.left: magnifier.right
+            anchors.leftMargin: 12
+            anchors.baseline: input.baseline
+            text: qsTr("define")
+            color: root.hint
+            font.pixelSize: 17
+        }
+
+        TextField {
+            id: input
+            anchors.left: prefix.right
+            anchors.leftMargin: 8
+            anchors.right: parent.right
+            anchors.rightMargin: 14
+            anchors.verticalCenter: parent.verticalCenter
+            background: null
+            // The Material style keeps its own 16px side padding even when
+            // padding is 0, which would push the text away from the hint.
+            leftPadding: 0
+            rightPadding: 0
+            topPadding: 0
+            bottomPadding: 0
+            font.pixelSize: 17
+            color: root.foreground
+            selectByMouse: true
+            selectionColor: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.5)
+            selectedTextColor: "white"
+
+            onTextEdited: backend.updateSuggestions(text)
+            onActiveFocusChanged: {
+                if (!activeFocus)
+                    backend.clearSuggestions()
+            }
+
+            Keys.onPressed: (event) => {
+                if (event.key === Qt.Key_Down) {
+                    if (backend.suggestions.length > 0)
+                        root.highlighted = Math.min(root.highlighted + 1, backend.suggestions.length - 1)
+                    event.accepted = true
+                } else if (event.key === Qt.Key_Up) {
+                    if (backend.suggestions.length > 0)
+                        root.highlighted = Math.max(root.highlighted - 1, 0)
+                    event.accepted = true
+                } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                    const word = root.highlighted >= 0 && root.highlighted < backend.suggestions.length
+                               ? backend.suggestions[root.highlighted]
+                               : input.text
+                    root.submit(word)
+                    event.accepted = true
+                } else if (event.key === Qt.Key_Escape) {
+                    if (root.suggestionsOpen) {
+                        backend.clearSuggestions()
+                        root.highlighted = -1
+                    } else if (input.text.length > 0) {
+                        input.text = ""
+                    } else {
+                        input.focus = false
+                    }
+                    event.accepted = true
+                }
+            }
+        }
+
+        // The hint is a plain Text instead of placeholderText because the
+        // Material style floats a placeholder above the field as a label.
+        Text {
+            anchors.left: input.left
+            anchors.baseline: input.baseline
+            visible: input.text.length === 0
+            text: qsTr("a word")
+            color: root.hint
+            font.pixelSize: 17
+        }
+    }
+
+    // The suggestions float over the results instead of pushing them down,
+    // like a search engine's list.
+    Rectangle {
+        id: panel
+        anchors.top: bar.bottom
+        anchors.topMargin: 6
+        width: bar.width
+        height: visible ? Math.min(backend.suggestions.length, 6) * 34 + 8 : 0
+        visible: root.suggestionsOpen
+        z: 50
+        radius: Math.min(10, theme.radius)
+        color: root.surface
+        border.width: 1
+        border.color: root.line
+
+        ListView {
+            id: suggestionList
+            anchors.fill: parent
+            anchors.margins: 4
+            clip: true
+            model: backend.suggestions
+
+            delegate: Rectangle {
+                width: ListView.view ? ListView.view.width : 0
+                height: 34
+                radius: Math.min(5, theme.radius)
+                color: root.highlighted === index
+                       ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.18)
+                       : suggestionMouse.containsMouse ? "#202028" : "transparent"
+
+                Text {
+                    anchors.left: parent.left
+                    anchors.leftMargin: 10
+                    anchors.right: parent.right
+                    anchors.rightMargin: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: modelData
+                    color: root.highlighted === index ? root.foreground : root.hint
+                    font.pixelSize: 15
+                    elide: Text.ElideRight
+                }
+
+                MouseArea {
+                    id: suggestionMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onEntered: root.highlighted = index
+                    // Commit on press: the field losing focus on the press can
+                    // hide the panel before a click is delivered.
+                    onPressed: root.submit(modelData)
+                }
+            }
+        }
+    }
+}

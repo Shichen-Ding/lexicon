@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Lexicon
+Comment=Look up English words
+Exec=lexicon %f
+Icon=lexicon
+Terminal=false
+Categories=Utility;
+StartupWMClass=lexicon
+Keywords=dictionary;define;words;thesaurus;
+Comment[da]=Slå engelske ord op
+Comment[de]=Englische Wörter nachschlagen
+Comment[es]=Consulta palabras en inglés
+Comment[fr]=Cherchez des mots anglais
+Comment[pt_BR]=Consulte palavras em inglês
+Comment[zh_CN]=查询英语单词
