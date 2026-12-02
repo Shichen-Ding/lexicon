@@ -17,8 +17,8 @@ jobs:
         shell: pwsh
         run: |
           python -m pip install aqtinstall
-          python -m aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 -O "$env:RUNNER_TEMP/Qt"
-          "$env:RUNNER_TEMP/Qt/6.8.3/msvc2022_64/bin" >> $env:GITHUB_PATH
+          python -m aqt install-qt windows desktop 6.12.1 win64_msvc2022_64 -O "$env:RUNNER_TEMP/Qt"
+          "$env:RUNNER_TEMP/Qt/6.12.1/msvc2022_64/bin" >> $env:GITHUB_PATH
 
       - name: Build and deploy Lexicon
         shell: cmd
@@ -36,10 +36,17 @@ jobs:
       - name: Smoke-test packaged app
         shell: pwsh
         run: |
-          $app = Start-Process -FilePath "$pwd/build/package/lexicon.exe" -PassThru
+          $package = (Resolve-Path "build/package").Path
+          $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -notlike "$env:RUNNER_TEMP*Qt*" }) -join ';'
+          $env:QT_FORCE_STDERR_LOGGING = "1"
+          $log = "$env:RUNNER_TEMP/lexicon-startup.log"
+          $app = Start-Process -FilePath "$package/lexicon.exe" -WorkingDirectory $package -RedirectStandardError $log -PassThru
           try {
             Start-Sleep -Seconds 5
-            if ($app.HasExited) { throw "Lexicon exited during startup with code $($app.ExitCode)" }
+            if ($app.HasExited) {
+              Get-Content $log
+              throw "Lexicon exited during startup with code $($app.ExitCode)"
+            }
           } finally {
             if (!$app.HasExited) { Stop-Process -Id $app.Id }
           }
