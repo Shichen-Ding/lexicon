@@ -616,15 +616,26 @@ Column {
         title: qsTr("GitHub sign-in")
         modal: true
         closePolicy: Popup.NoAutoClose
+        property bool browserOpened: false
         onClosed: clipboardFeedback.stop()
 
         Connections {
             target: backend
             function onGithubSyncChanged() {
-                if (backend.githubLoginActive && !githubDeviceDialog.visible)
+                if (!backend.githubLoginActive) {
+                    githubDeviceDialog.browserOpened = false
+                    if (githubDeviceDialog.visible)
+                        githubDeviceDialog.close()
+                    return
+                }
+
+                if (!githubDeviceDialog.visible)
                     githubDeviceDialog.open()
-                else if (!backend.githubLoginActive && githubDeviceDialog.visible)
-                    githubDeviceDialog.close()
+                if (Qt.platform.os === "windows" && backend.githubLoginUrl.length
+                        && !githubDeviceDialog.browserOpened) {
+                    githubDeviceDialog.browserOpened = true
+                    Qt.openUrlExternally(backend.githubLoginUrl)
+                }
             }
         }
 
