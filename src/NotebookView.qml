@@ -9,6 +9,7 @@ import "Typography.js" as Typography
 Column {
     id: notebook
     property string selectedWord: ""
+    property real viewportHeight: 0
     readonly property bool compact: width < 490
     readonly property int listWordSize: Typography.sectionLabelSize
     readonly property color deleteColor: "#ff777e"
@@ -279,6 +280,7 @@ Column {
 
         RowLayout {
             width: notebook.width
+            visible: notebook.savedEntries.length > 0
             spacing: 8
 
             TextField {
@@ -387,11 +389,29 @@ Column {
         }
     }
 
-    Label {
+    Item {
         width: notebook.width
+        height: Math.max(108, notebook.viewportHeight - y)
         visible: notebook.savedEntries.length === 0
-        text: qsTr("Save a sentence under a dictionary meaning to add it to your wordbook.")
-        wrapMode: Text.Wrap
+
+        Column {
+            anchors.centerIn: parent
+            spacing: 8
+
+            Image {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 48
+                height: 48
+                source: "qrc:/icons/empty-box.svg"
+            }
+
+            Label {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Empty")
+                color: "#9898a2"
+                font.pixelSize: Typography.sectionLabelSize
+            }
+        }
     }
 
     Dialog {

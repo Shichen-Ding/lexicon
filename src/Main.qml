@@ -346,6 +346,7 @@ ApplicationWindow {
 
                     NotebookView {
                         id: notebook
+                        viewportHeight: scroll.availableHeight - (win.shortWindow ? 24 : 64)
                         width: Math.min(720, page.width - 2 * win.pageMargin)
                         x: (page.width - width) / 2
                         y: 8
