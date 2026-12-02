@@ -247,7 +247,7 @@ Column {
         }
     }
 
-    spacing: 14
+    spacing: notebook.headingSearchGap
 
     Column {
         width: notebook.width
