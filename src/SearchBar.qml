@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
+import "Typography.js" as Typography
 
 Item {
     id: root
@@ -102,7 +103,7 @@ Item {
             visible: !root.compact
             text: qsTr("define")
             color: root.hint
-            font.pixelSize: 17
+            font.pixelSize: Typography.scaled(17, backend.fontSizePercent)
         }
 
         TextField {
@@ -119,7 +120,7 @@ Item {
             rightPadding: 0
             topPadding: 0
             bottomPadding: 0
-            font.pixelSize: 17
+            font.pixelSize: Typography.scaled(17, backend.fontSizePercent)
             color: root.foreground
             selectByMouse: true
             selectionColor: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.5)
@@ -198,7 +199,7 @@ Item {
             visible: input.text.length === 0
             text: qsTr("a word")
             color: root.hint
-            font.pixelSize: 17
+            font.pixelSize: Typography.scaled(17, backend.fontSizePercent)
         }
     }
 
@@ -246,7 +247,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     text: modelData
                     color: root.highlighted === index ? root.foreground : root.hint
-                    font.pixelSize: 15
+                    font.pixelSize: Typography.scaled(15, backend.fontSizePercent)
                     elide: Text.ElideRight
                 }
 

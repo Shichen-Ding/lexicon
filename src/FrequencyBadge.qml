@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import "Frequency.js" as Frequency
+import "Typography.js" as Typography
 
 AbstractButton {
     ClickCursor {}
@@ -16,7 +17,7 @@ AbstractButton {
 
     visible: phrase || share > 0
     hoverEnabled: true
-    font.pixelSize: 12
+    font.pixelSize: Typography.scaled(12, backend.fontSizePercent)
     font.weight: Font.DemiBold
     horizontalPadding: 8
     verticalPadding: 4

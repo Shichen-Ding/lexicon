@@ -9,6 +9,8 @@
         <file>Typography.js</file>
         <file>icons/settings.svg</file>
         <file>icons/edit.svg</file>
+        <file>icons/wand.svg</file>
+        <file>icons/undo.svg</file>
         <file>icons/copy.svg</file>
         <file>icons/check.svg</file>
         <file>icons/trash.svg</file>
@@ -33,6 +35,7 @@
         <file alias="NotebookView.qml">NotebookView.qml</file>
         <file>ShortcutSettings.qml</file>
         <file>WritingNotebook.qml</file>
+        <file>ModelSettings.qml</file>
         <file>WritingFeedback.qml</file>
         <file>StructuredExercise.qml</file>
         <file alias="i18n/en.json">i18n/en.json</file>

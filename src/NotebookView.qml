@@ -10,12 +10,14 @@ Column {
     id: notebook
     property string selectedWord: ""
     property real viewportHeight: 0
+    property int headingSearchGap: 16
     readonly property bool compact: width < 490
     readonly property int listWordSize: Typography.sectionLabelSize
     readonly property color deleteColor: "#ff777e"
     signal lookupRequested(string word)
     signal cardRequested(real position)
 
+    property alias modelSettings: modelSettings
     readonly property bool settingsOpen: settingsDialog.visible
 
     function releaseToolbarFocusAt(item, position) {
@@ -249,7 +251,7 @@ Column {
 
     Column {
         width: notebook.width
-        spacing: 6
+        spacing: notebook.headingSearchGap
 
         PageHeading {
             width: parent.width
@@ -290,7 +292,7 @@ Column {
                 Layout.preferredWidth: notebook.width * 0.44 * 5 / 6
                 Layout.maximumWidth: Layout.preferredWidth
                 Layout.preferredHeight: order.implicitHeight
-                font.pixelSize: notebook.listWordSize
+                font.pixelSize: Typography.scaled(notebook.listWordSize, backend.fontSizePercent)
                 topPadding: 5
                 bottomPadding: 5
                 leftPadding: searchIcon.width + 12
@@ -342,7 +344,7 @@ Column {
             Label {
                 visible: !notebook.compact
                 text: qsTr("Sort by")
-                font.pixelSize: notebook.listWordSize
+                font.pixelSize: Typography.scaled(notebook.listWordSize, backend.fontSizePercent)
                 Layout.rightMargin: 7
             }
 
@@ -360,7 +362,7 @@ Column {
                 readonly property int indicatorInset: 12
                 leftPadding: mirrored ? indicatorInset + indicator.width + indicatorGap : leadingPadding
                 rightPadding: mirrored ? leadingPadding : indicatorInset + indicator.width + indicatorGap
-                font.pixelSize: notebook.listWordSize
+                font.pixelSize: Typography.scaled(notebook.listWordSize, backend.fontSizePercent)
                 model: [qsTr("Recently"), qsTr("Date"), qsTr("A-Z"), qsTr("Rarity")]
                 Accessible.name: qsTr("Sort words")
 
@@ -409,7 +411,7 @@ Column {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: qsTr("Empty")
                 color: "#9898a2"
-                font.pixelSize: Typography.sectionLabelSize
+                font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent)
             }
         }
     }
@@ -426,7 +428,7 @@ Column {
         standardButtons: Dialog.Close
 
         property int section: 0
-        readonly property var sections: [qsTr("Sync"), qsTr("Wordbook data"), qsTr("Shortcuts"), qsTr("Appearance")]
+        readonly property var sections: [qsTr("Sync"), qsTr("Wordbook data"), qsTr("Shortcuts"), qsTr("Appearance"), qsTr("Model settings")]
         onSectionChanged: settingsPage.contentItem.contentY = 0
 
         contentItem: RowLayout {
@@ -473,7 +475,7 @@ Column {
                     Label {
                         Layout.fillWidth: true
                         text: settingsDialog.section === 0 ? qsTr("GitHub sync") : settingsDialog.sections[settingsDialog.section]
-                        font.pixelSize: 19
+                        font.pixelSize: Typography.scaled(19, backend.fontSizePercent)
                         font.weight: Font.DemiBold
                         wrapMode: Text.Wrap
                     }
@@ -551,6 +553,13 @@ Column {
                             wrapMode: Text.Wrap
                         }
                     }
+                    ModelSettings {
+                        id: modelSettings
+                        Layout.fillWidth: true
+                        visible: settingsDialog.section === 4
+                        onSetupRequested: notebook.openSettings(4)
+                    }
+
                     ShortcutSettings {
                         Layout.fillWidth: true
                         visible: settingsDialog.section === 2
@@ -595,6 +604,61 @@ Column {
                                 onActivated: backend.accentOverride = currentValue
                             }
                         }
+
+                        Label {
+                            Layout.topMargin: 8
+                            text: qsTr("Font size")
+                        }
+
+                        Slider {
+                            id: fontSizeSlider
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            from: 80
+                            to: 120
+                            stepSize: 10
+                            snapMode: Slider.SnapAlways
+                            value: backend.fontSizePercent
+                            onMoved: backend.fontSizePercent = Math.round(value)
+                            Accessible.name: qsTr("Font size")
+                            Accessible.description: qsTr("Default size is 100 percent.")
+                            ClickCursor {}
+
+                            background: Item {
+                                x: fontSizeSlider.leftPadding
+                                y: (fontSizeSlider.height - height) / 2
+                                width: fontSizeSlider.availableWidth
+                                implicitHeight: 12
+
+                                Rectangle {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    x: fontSizeSlider.handle.width / 2
+                                    width: Math.max(0, parent.width - fontSizeSlider.handle.width)
+                                    height: 2
+                                    color: "#7a7a84"
+                                }
+
+                                Repeater {
+                                    model: 5
+
+                                    Rectangle {
+                                        required property int index
+                                        x: fontSizeSlider.handle.width / 2
+                                            + index * (parent.width - fontSizeSlider.handle.width) / 4 - width / 2
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: 2
+                                        height: index === 2 ? 12 : 8
+                                        color: index === 2 ? theme.accent : "#90909b"
+                                    }
+                                }
+                            }
+                        }
+
+                        Label {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: qsTr("Default")
+                            color: backend.fontSizePercent === 100 ? theme.accent : "#9898a2"
+                        }
                     }
                 }
             }
@@ -623,7 +687,7 @@ Column {
         Label {
             width: parent.width
             wrapMode: Text.Wrap
-            text: qsTr("Lexicon uses GitHub CLI to sign in and sync this wordbook to a private repository named lexicon-notebook.")
+            text: qsTr("Lexicon uses GitHub CLI to sign in and sync your wordbook and recent lookups to a private repository named lexicon-notebook.")
         }
     }
 
@@ -788,7 +852,7 @@ Column {
                 rightPadding: 12
                 text: qsTr("Total recorded: %L1").arg(notebook.savedEntries.length)
                 color: "#9898a2"
-                font.pixelSize: 11
+                font.pixelSize: Typography.scaled(11, backend.fontSizePercent)
                 wrapMode: Text.Wrap
             }
 
@@ -820,7 +884,7 @@ Column {
                             text: folded ? "+" : "−"
                             hoverEnabled: true
                             Material.foreground: hovered ? "#ffffff" : "#b8b8c4"
-                            font.pixelSize: Math.round(Typography.sectionLabelSize * 1.2)
+                            font.pixelSize: Typography.scaled(Math.round(Typography.sectionLabelSize * 1.2), backend.fontSizePercent)
                             leftPadding: 0
                             rightPadding: 0
                             Layout.preferredWidth: notebook.rarityNameInset - categoryHeading.spacing
@@ -838,7 +902,7 @@ Column {
                                 - rarityCount.implicitWidth - categoryHeading.spacing - 3)
                             text: rarityHeading.visible ? Frequency.label(listRow.modelData.tier) : ""
                             color: rarityHeading.visible ? Frequency.color(listRow.modelData.tier) : "#9898a2"
-                            font.pixelSize: Typography.sectionLabelSize
+                            font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent)
                             font.weight: Font.DemiBold
                             elide: Text.ElideRight
                         }
@@ -847,7 +911,7 @@ Column {
                             id: rarityCount
                             text: rarityHeading.visible ? qsTr("(%1)").arg(listRow.modelData.tierCount) : ""
                             color: "#9898a2"
-                            font.pixelSize: Typography.sectionLabelSize
+                            font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent)
                             Layout.rightMargin: 3
                         }
 
@@ -887,7 +951,7 @@ Column {
                                 width: parent.width
                                 text: listRow.modelData.word
                                 color: wordItem.highlighted ? "#ffffff" : "#b8b8c4"
-                                font.pixelSize: notebook.listWordSize
+                                font.pixelSize: Typography.scaled(notebook.listWordSize, backend.fontSizePercent)
                                 font.bold: wordItem.highlighted
                                 textFormat: Text.PlainText
                                 wrapMode: Text.Wrap
@@ -898,7 +962,7 @@ Column {
                                 visible: text.length > 0
                                 text: notebook.searchPreview(listRow.modelData.word)
                                 textFormat: Text.StyledText
-                                font.pixelSize: 12
+                                font.pixelSize: Typography.scaled(12, backend.fontSizePercent)
                                 color: "#b8b8c4"
                                 wrapMode: Text.Wrap
                                 maximumLineCount: 3
@@ -958,7 +1022,7 @@ Column {
                         horizontalAlignment: Text.AlignRight
                         wrapMode: Text.Wrap
                         opacity: 0.72
-                        font.pixelSize: 12
+                        font.pixelSize: Typography.scaled(12, backend.fontSizePercent)
 
                         HoverHandler { id: encounteredHover }
                         HoverTip {
@@ -973,7 +1037,7 @@ Column {
                     text: notebook.entry ? notebook.entry.word : ""
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
-                    font.pixelSize: 36
+                    font.pixelSize: Typography.scaled(36, backend.fontSizePercent)
                     font.weight: Font.DemiBold
                 }
 
@@ -986,7 +1050,7 @@ Column {
                         ToolButton {
                             ClickCursor {}
                             text: qsTr("Look up")
-                            font.pixelSize: 12
+                            font.pixelSize: Typography.scaled(12, backend.fontSizePercent)
                             horizontalPadding: 7
                             onClicked: notebook.lookupRequested(notebook.entry.word)
                         }
@@ -995,7 +1059,7 @@ Column {
                             ClickCursor {}
                             Material.foreground: notebook.deleteColor
                             text: qsTr("Delete")
-                            font.pixelSize: 12
+                            font.pixelSize: Typography.scaled(12, backend.fontSizePercent)
                             horizontalPadding: 7
                             onClicked: deleteDialog.showFor(notebook.entry.word)
                         }
@@ -1039,7 +1103,7 @@ Column {
                             id: savedSenseNotes
                             Layout.fillWidth: true
                             word: notebook.entry ? notebook.entry.word : ""
-                            definition: meaning.modelData.definition
+                            definition: meaning.modelData.originalDefinition ?? meaning.modelData.definition
                             partOfSpeech: meaning.modelData.partOfSpeech
                             sentences: meaning.modelData.sentences
                             wordsBySentence: notebook.wordsBySentence
@@ -1048,12 +1112,37 @@ Column {
                             highlightText: notebook.searchPattern ? notebook.highlightedText : null
                             onWordLinkActivated: (word) => notebook.openWord(word)
 
+                            definitionActionAlwaysVisible: !!meaning.modelData.originalDefinition
+                            definitionAction: definitionActionAlwaysVisible ? restoreAction : null
+                            property bool restoreFailed: false
+
+                            Component {
+                                id: restoreAction
+
+                                ToolButton {
+                                    flat: true
+                                    padding: 6
+                                    icon.source: "qrc:/icons/undo.svg"
+                                    icon.width: 20
+                                    icon.height: 20
+                                    icon.color: hovered ? "#e9e9ec" : "#9898a2"
+                                    Accessible.name: qsTr("Restore original definition")
+                                    ClickCursor {}
+                                    HoverTip {
+                                        text: parent.Accessible.name
+                                        visible: parent.hovered
+                                    }
+                                    onClicked: savedSenseNotes.restoreFailed = !backend.restoreDefinition(
+                                        savedSenseNotes.word, savedSenseNotes.partOfSpeech, savedSenseNotes.definition)
+                                }
+                            }
+
                             definitionContent: Label {
                                 text: savedSenseNotes.linkedDefinition(meaning.modelData.definition)
                                 textFormat: Text.StyledText
                                 linkColor: theme.accent
                                 wrapMode: Text.Wrap
-                                font.pixelSize: 16
+                                font.pixelSize: Typography.scaled(16, backend.fontSizePercent)
                                 onLinkActivated: (link) => notebook.openWord(decodeURIComponent(link))
                                 HoverHandler {
                                     cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
@@ -1062,6 +1151,14 @@ Column {
 
                             afterDefinition: Column {
                                 spacing: 4
+
+                                Label {
+                                    width: parent.width
+                                    visible: savedSenseNotes.restoreFailed
+                                    text: qsTr("Could not restore the original definition. Try again.")
+                                    color: "#ff9ba0"
+                                    wrapMode: Text.Wrap
+                                }
 
                                 Loader {
                                     width: parent.width

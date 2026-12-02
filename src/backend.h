@@ -29,6 +29,7 @@ class Backend : public QObject {
     Q_PROPERTY(QString error READ error NOTIFY resultChanged)
     Q_PROPERTY(QVariantList entries READ entries NOTIFY resultChanged)
     Q_PROPERTY(int wordbookSortOrder READ wordbookSortOrder WRITE setWordbookSortOrder NOTIFY wordbookSortOrderChanged)
+    Q_PROPERTY(int fontSizePercent READ fontSizePercent WRITE setFontSizePercent NOTIFY fontSizePercentChanged)
     Q_PROPERTY(QString accentOverride READ accentOverride WRITE setAccentOverride NOTIFY accentOverrideChanged)
     Q_PROPERTY(QString source READ source WRITE setSource NOTIFY sourceChanged)
     Q_PROPERTY(QString sourceName READ sourceName NOTIFY sourceChanged)
@@ -41,6 +42,7 @@ class Backend : public QObject {
     Q_PROPERTY(QStringList history READ history NOTIFY historyChanged)
     Q_PROPERTY(int frequencyYear READ frequencyYear CONSTANT)
     Q_PROPERTY(bool scanningWordForms READ scanningWordForms NOTIFY scanningWordFormsChanged)
+    Q_PROPERTY(QVariantList dictionarySenses READ dictionarySenses NOTIFY dictionarySensesChanged)
     Q_PROPERTY(QVariantList notebook READ notebook NOTIFY notebookChanged)
     Q_PROPERTY(bool githubSyncEnabled READ githubSyncEnabled NOTIFY githubSyncChanged)
     Q_PROPERTY(bool githubSyncBusy READ githubSyncBusy NOTIFY githubSyncChanged)
@@ -74,6 +76,7 @@ public:
     Q_INVOKABLE QString resetShortcuts();
     QStringList history() const { return m_history; }
     QVariantList notebook() const { return m_notebook; }
+    QVariantList dictionarySenses() const;
 
     bool githubSyncEnabled() const { return m_syncState.value("enabled").toBool(); }
     bool githubSyncBusy() const { return bool(m_syncLock); }
@@ -94,6 +97,8 @@ public:
 
     int wordbookSortOrder() const { return m_wordbookSortOrder; }
     void setWordbookSortOrder(int order);
+    int fontSizePercent() const { return m_fontSizePercent; }
+    void setFontSizePercent(int percent);
     QString accentOverride() const { return m_accentOverride; }
     void setAccentOverride(const QString &color);
     void setSource(const QString &source);
@@ -117,6 +122,12 @@ public:
     Q_INVOKABLE void saveWritingProvider(const QString &endpoint, const QString &model);
     Q_INVOKABLE void loadWritingKey(const QString &endpoint);
     Q_INVOKABLE void saveWritingKey(const QString &endpoint, const QString &key);
+    Q_INVOKABLE void refineDefinition(int id, const QString &word, const QString &partOfSpeech,
+                                      const QString &originalDefinition, const QString &displayedDefinition,
+                                      const QString &source, const QString &endpoint,
+                                      const QString &model, const QString &apiKey);
+    Q_INVOKABLE bool restoreDefinition(const QString &word, const QString &partOfSpeech,
+                                       const QString &originalDefinition);
     Q_INVOKABLE void refineWriting(const QString &draft, const QString &endpoint,
                                    const QString &model, const QString &apiKey,
                                    const QVariantMap &exercise = {});
@@ -145,13 +156,17 @@ signals:
     void resultChanged();
     void statusChanged();
     void sourceChanged();
+    void fontSizePercentChanged();
     void accentOverrideChanged();
     void wordbookSortOrderChanged();
     void suggestionsChanged();
     void historyChanged();
     void shortcutsChanged();
     void notebookChanged();
+    void dictionarySensesChanged();
+    void savedRecordsChanged();
     void refiningWritingChanged();
+    void definitionRefined(int id, const QString &error);
     void writingExerciseGenerated(const QVariantMap &exercise, const QString &error);
     void writingExerciseReviewed(const QString &id, const QVariantMap &review, const QString &error);
     void writingKeySaved(const QString &endpoint);
@@ -168,6 +183,9 @@ private:
     bool changeSource(const QString &source);
     void fetch(const QString &word, const QVariantList &legacySenses = {}, const QString &spellingHint = {});
     void showEntries(const QString &word, const QVariantList &entries);
+    bool saveRefinedDefinition(const QString &word, const QString &partOfSpeech,
+                               const QString &originalDefinition, const QString &definition,
+                               const QString &source);
     bool writeSentence(const QString &word, const QString &partOfSpeech,
                        const QString &definition, const QString &sentence,
                        const QString &source, const QString &original);
@@ -182,6 +200,9 @@ private:
     void setStatus(const QString &status);
     void setSuggestions(const QStringList &suggestions);
     void addToHistory(const QString &word);
+    void mergeHistory(const QJsonObject &remote);
+    void rebuildHistory();
+    void setSavedRecords(const QVariantList &records);
     bool updateNotebook(const std::function<bool(QVariantList &)> &change);
     void loadState();
     void saveState();
@@ -199,6 +220,7 @@ private:
     void findGitHubRepository(const QString &owner);
     void useGitHubRepository(const QString &owner, const QJsonObject &repo);
     void syncGitHubNotebook(const QString &endpoint, const QJsonArray &remote, const QString &sha);
+    void syncGitHubHistory(const QString &endpoint);
     void finishGitHubSync(const QString &status);
 
     QString m_stateDirectory;
@@ -221,6 +243,7 @@ private:
         bool keepLocal;
     };
     QHash<QString, SyncResolution> m_syncResolutions;
+    int m_fontSizePercent = 100;
     QString m_accentOverride;
     int m_wordbookSortOrder = 0;
     QString m_source = "wiktionary";
@@ -233,9 +256,11 @@ private:
     QVariantList m_sources;
     QStringList m_suggestions;
     QStringList m_history;
+    QJsonObject m_historyState;
     QVariantMap m_shortcuts;
     QStringList m_phraseMatches;
     QVariantList m_notebook;
+    QVariantList m_savedRecords;
 
     QString frequencyKey(const QString &term) const;
     QSettings m_savedFrequencies;

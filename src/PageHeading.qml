@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Typography.js" as Typography
 
 RowLayout {
     id: heading
@@ -17,7 +18,7 @@ RowLayout {
     Label {
         Layout.fillWidth: true
         text: heading.title
-        font.pixelSize: 24
+        font.pixelSize: Typography.scaled(24, backend.fontSizePercent)
         font.weight: Font.DemiBold
         wrapMode: Text.Wrap
     }

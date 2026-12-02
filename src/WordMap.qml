@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "WordGroups.js" as WordGroups
+import "Typography.js" as Typography
 
 Column {
     id: map
@@ -140,7 +141,7 @@ Column {
                 verticalAlignment: Text.AlignVCenter
                 text: map.selectedTopic?.term || ""
                 textFormat: Text.PlainText
-                font.pixelSize: 19
+                font.pixelSize: Typography.scaled(19, backend.fontSizePercent)
                 font.weight: Font.DemiBold
                 wrapMode: Text.Wrap
             }

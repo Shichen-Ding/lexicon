@@ -335,6 +335,8 @@ private slots:
 
         const QString synced = "Notebook synced with GitHub.";
         Backend first(firstDir.path());
+        first.search("of the hour");
+        QCOMPARE(first.history(), QStringList{"of the hour"});
         QVERIFY(first.saveSentence("willow", "noun", "A tree", "The willow grew."));
         QVERIFY(first.saveSentence("birch", "noun", "A tree", "The birch grew."));
         first.syncWithGitHub();
@@ -356,10 +358,15 @@ private slots:
         approval.close();
         QTRY_COMPARE(first.githubSyncStatus(), synced);
 
+        QFile legacyState(secondDir.filePath("state.json"));
+        QVERIFY(legacyState.open(QIODevice::WriteOnly));
+        QVERIFY(legacyState.write(R"({"history":["legacy lookup"]})") > 0);
+        legacyState.close();
         Backend second(secondDir.path());
         second.syncWithGitHub();
         QTRY_COMPARE(second.githubSyncStatus(), synced);
         QCOMPARE(second.notebook().size(), 2);
+        QCOMPARE(second.history(), (QStringList{"of the hour", "legacy lookup"}));
 
         QVERIFY(first.saveSentence("willow", "noun", "A tree", "Local willow."));
         QVERIFY(first.saveSentence("birch", "noun", "A tree", "Local birch."));
@@ -378,8 +385,13 @@ private slots:
         QCOMPARE(second.notebook().size(), 1);
         QCOMPARE(second.notebook().first().toMap().value("word").toString(), QString("birch"));
 
+        second.clearHistory();
+        second.syncWithGitHub();
+        QTRY_COMPARE(second.githubSyncStatus(), synced);
+
         Backend reopened(firstDir.path());
         QTRY_COMPARE(reopened.githubSyncStatus(), synced);
+        QVERIFY(reopened.history().isEmpty());
         QCOMPARE(reopened.notebook(), second.notebook());
         reopened.disconnectGitHub();
         QVERIFY(!reopened.githubSyncEnabled());

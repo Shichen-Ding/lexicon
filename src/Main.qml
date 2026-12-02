@@ -30,6 +30,7 @@ ApplicationWindow {
     readonly property int headerMargin: shortWindow ? 8 : 24
     readonly property int mastheadHeight: shortWindow ? 32 : 42
     readonly property int pageGap: shortWindow ? 10 : 16
+    readonly property int headingSearchGap: shortWindow ? 6 : 16
     readonly property int pageTop: headerMargin + mastheadHeight + pageGap
 
     property string currentPage: "dictionary"
@@ -46,6 +47,14 @@ ApplicationWindow {
         target: theme
         property: "accentOverride"
         value: backend.accentOverride
+    }
+
+    Binding {
+        target: win
+        property: "font.pointSize"
+        when: backend.fontSizePercent !== 100
+        value: (Qt.application.font.pointSize > 0 ? Qt.application.font.pointSize : 10)
+            * backend.fontSizePercent / 100
     }
 
     function lookup(word, source) {
@@ -95,7 +104,7 @@ ApplicationWindow {
                     const keys = backend.shortcuts[modelData.action]
                     return win.typing ? Array.from(keys).filter(key => /^(Ctrl|Alt|Meta)\+|^F\d+$/.test(key)) : keys
                 }
-                enabled: !notebook.settingsOpen && !writingNotebook.dialogOpen && (modelData.action !== "retry" || backend.status === "error")
+                enabled: !notebook.settingsOpen && (modelData.action !== "retry" || backend.status === "error")
                 onActivated: modelData.run()
             }
         }
@@ -188,7 +197,7 @@ ApplicationWindow {
                                 height: 24
                                 padding: 0
                                 text: modelData.label
-                                font.pixelSize: 11
+                                font.pixelSize: Typography.scaled(11, backend.fontSizePercent)
                                 font.bold: win.currentPage === modelData.page
                                 Material.foreground: win.currentPage === modelData.page ? win.accentColor : "#b8b8c4"
                                 Accessible.name: modelData.label
@@ -245,7 +254,7 @@ ApplicationWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         text: "LEXICON"
                         color: win.textSecondary
-                        font.pixelSize: 13
+                        font.pixelSize: Typography.scaled(13, backend.fontSizePercent)
                         font.weight: Font.DemiBold
                         font.letterSpacing: 2.6
                     }
@@ -266,7 +275,7 @@ ApplicationWindow {
                     id: header
                     width: Math.min(parent.width - 2 * win.pageMargin, 720)
                     anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: win.shortWindow ? 6 : 16
+                    spacing: win.headingSearchGap
 
                     PageHeading {
                         width: parent.width
@@ -346,6 +355,7 @@ ApplicationWindow {
 
                     NotebookView {
                         id: notebook
+                        headingSearchGap: win.headingSearchGap
                         viewportHeight: scroll.availableHeight - (win.shortWindow ? 24 : 64)
                         width: Math.min(720, page.width - 2 * win.pageMargin)
                         x: (page.width - width) / 2
@@ -374,6 +384,7 @@ ApplicationWindow {
 
                     WritingNotebook {
                         id: writingNotebook
+                        modelSettings: notebook.modelSettings
                         width: Math.min(720, page.width - 2 * win.pageMargin)
                         x: (page.width - width) / 2
                         y: 8
@@ -413,7 +424,7 @@ ApplicationWindow {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: qsTr("Recent")
                                         color: win.textPrimary
-                                        font.pixelSize: Typography.sectionLabelSize
+                                        font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent)
                                         font.weight: Font.Medium
                                     }
 
@@ -422,7 +433,7 @@ ApplicationWindow {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: qsTr("Clear")
                                         color: clearMouse.containsMouse ? win.textPrimary : win.textSecondary
-                                        font.pixelSize: 12
+                                        font.pixelSize: Typography.scaled(12, backend.fontSizePercent)
 
                                         MouseArea {
                                             id: clearMouse
@@ -458,7 +469,7 @@ ApplicationWindow {
                                                 textFormat: Text.PlainText
                                                 text: modelData
                                                 color: win.textSecondary
-                                                font.pixelSize: 13
+                                                font.pixelSize: Typography.scaled(13, backend.fontSizePercent)
                                             }
 
                                             MouseArea {
@@ -489,7 +500,7 @@ ApplicationWindow {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: qsTr("Searching…")
                                 color: win.textSecondary
-                                font.pixelSize: 15
+                                font.pixelSize: Typography.scaled(15, backend.fontSizePercent)
                             }
                         }
 
@@ -502,7 +513,7 @@ ApplicationWindow {
                                 width: parent.width
                                 text: qsTr("No definitions found for “%1”.").arg(backend.word)
                                 color: win.textPrimary
-                                font.pixelSize: 22
+                                font.pixelSize: Typography.scaled(22, backend.fontSizePercent)
                                 font.weight: Font.Medium
                                 wrapMode: Text.Wrap
                                 horizontalAlignment: win.textAlign
@@ -515,7 +526,7 @@ ApplicationWindow {
                                     : backend.lookingForPhraseMatches ? qsTr("Looking for possible matches…")
                                     : qsTr("Check the spelling, or try another source.")
                                 color: win.textSecondary
-                                font.pixelSize: 15
+                                font.pixelSize: Typography.scaled(15, backend.fontSizePercent)
                                 wrapMode: Text.Wrap
                                 horizontalAlignment: win.textAlign
                             }
@@ -547,7 +558,7 @@ ApplicationWindow {
                                         text: phraseMatch.text
                                         textFormat: Text.PlainText
                                         color: win.textPrimary
-                                        font.pixelSize: 16
+                                        font.pixelSize: Typography.scaled(16, backend.fontSizePercent)
                                         wrapMode: Text.Wrap
                                     }
                                     onClicked: win.lookup(modelData, "wiktionary")
@@ -576,7 +587,7 @@ ApplicationWindow {
                                     width: parent.width
                                     text: backend.error
                                     color: win.textPrimary
-                                    font.pixelSize: 15
+                                    font.pixelSize: Typography.scaled(15, backend.fontSizePercent)
                                     wrapMode: Text.Wrap
                                     horizontalAlignment: win.textAlign
                                 }
@@ -592,7 +603,7 @@ ApplicationWindow {
                                         anchors.centerIn: parent
                                         text: qsTr("Try again")
                                         color: theme.accentForeground
-                                        font.pixelSize: 13
+                                        font.pixelSize: Typography.scaled(13, backend.fontSizePercent)
                                         font.weight: Font.Medium
                                     }
 
@@ -644,6 +655,7 @@ ApplicationWindow {
                             }
 
                             ResultView {
+                                modelSettings: notebook.modelSettings
                                 width: parent.width
                                 compact: win.compact
                                 word: backend.word
@@ -665,7 +677,7 @@ ApplicationWindow {
                                 width: parent.width
                                 text: qsTr("Definitions from %1").arg(backend.sourceName)
                                 color: sourceMouse.containsMouse ? win.accentColor : win.textSecondary
-                                font.pixelSize: 13
+                                font.pixelSize: Typography.scaled(13, backend.fontSizePercent)
                                 font.underline: sourceMouse.containsMouse
                                 wrapMode: Text.Wrap
                                 horizontalAlignment: win.textAlign

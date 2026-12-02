@@ -1,11 +1,14 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
+import "Typography.js" as Typography
 
 // The definition card: the word, its pronunciation, then one block per part
 // of speech with numbered senses, examples, and clickable synonyms.
 Column {
     id: root
+    required property ModelSettings modelSettings
+    property int nextRefinementId: 0
     property string word: ""
     property var entries: []
     property color foreground: "#e9e9ec"
@@ -18,15 +21,6 @@ Column {
     property string linkSignature: ""
     signal lookupRequested(string word)
     signal wordLinkActivated(string word)
-
-    readonly property var savedSenses: {
-        const word = root.word.toLowerCase()
-        for (const entry of backend.notebook) {
-            if (entry.word.toLowerCase() === word)
-                return entry.senses
-        }
-        return []
-    }
 
     readonly property var pronunciations: {
         const out = []
@@ -71,7 +65,7 @@ Column {
             width: parent.width
             text: root.word
             color: root.foreground
-            font.pixelSize: root.compact ? 32 : 42
+            font.pixelSize: Typography.scaled(root.compact ? 32 : 42, backend.fontSizePercent)
             font.weight: Font.DemiBold
             font.letterSpacing: -0.4
             wrapMode: Text.Wrap
@@ -88,7 +82,7 @@ Column {
             visible: text.length > 0
             text: root.pronunciations.slice(0, 3).join("   ·   ")
             color: root.hint
-            font.pixelSize: 15
+            font.pixelSize: Typography.scaled(15, backend.fontSizePercent)
             wrapMode: Text.Wrap
         }
 
@@ -97,7 +91,7 @@ Column {
             visible: text.length > 0
             text: root.formsText
             color: root.hint
-            font.pixelSize: 13
+            font.pixelSize: Typography.scaled(13, backend.fontSizePercent)
             wrapMode: Text.Wrap
         }
     }
@@ -116,7 +110,7 @@ Column {
                 text: (modelData.partOfSpeech || "").toUpperCase()
                 visible: text.length > 0
                 color: root.accent
-                font.pixelSize: 12
+                font.pixelSize: Typography.scaled(12, backend.fontSizePercent)
                 font.weight: Font.Medium
                 font.letterSpacing: 1.4
             }
@@ -132,12 +126,18 @@ Column {
                         width: 24
                         text: (index + 1) + "."
                         color: root.hint
-                        font.pixelSize: 15
+                        font.pixelSize: Typography.scaled(15, backend.fontSizePercent)
                         horizontalAlignment: Text.AlignRight
                     }
 
                     SentenceNotes {
                         id: dictionarySenseNotes
+                        property int refinementId: 0
+                        property string refinementError: ""
+                        readonly property string displayedDefinition: savedSense?.originalDefinition ? savedSense.definition : definition
+                            .replace(/\s+(?:\\r\\n|[\\/]n)\s+|\s*[\r\n]+\s*/g, " ")
+                            .replace(/(\bpast )particle(?= of\b)/gi, "$1participle")
+
                         linkTargets: root.linkTargets
                         linkSignature: root.linkSignature
                         width: parent.width - 36
@@ -146,30 +146,89 @@ Column {
                         source: backend.source
                         definition: modelData.definition
                         partOfSpeech: part.partOfSpeech
-                        sentences: {
-                            for (const sense of root.savedSenses) {
-                                if (sense.definition === definition
-                                        && sense.partOfSpeech === partOfSpeech)
-                                    return sense.sentences
+                        readonly property var savedSense: backend.dictionarySenses.find(sense =>
+                            (sense.originalDefinition ?? sense.definition) === definition.trim()
+                            && sense.partOfSpeech === partOfSpeech)
+                        sentences: savedSense?.sentences ?? []
+
+                        definitionActionAlwaysVisible: !!savedSense?.originalDefinition
+                        definitionAction: ToolButton {
+                            flat: true
+                            padding: 6
+                            icon.source: dictionarySenseNotes.definitionActionAlwaysVisible
+                                ? "qrc:/icons/undo.svg" : "qrc:/icons/wand.svg"
+                            icon.width: 20
+                            icon.height: 20
+                            icon.color: hovered ? root.foreground : root.hint
+                            Accessible.name: dictionarySenseNotes.definitionActionAlwaysVisible
+                                ? qsTr("Restore original definition") : qsTr("Clarify this definition")
+                            enabled: dictionarySenseNotes.definitionActionAlwaysVisible || !root.modelSettings.busy
+                            ClickCursor {}
+                            HoverTip {
+                                text: parent.Accessible.name
+                                visible: parent.hovered
                             }
-                            return []
+
+                            onClicked: {
+                                if (dictionarySenseNotes.definitionActionAlwaysVisible) {
+                                    dictionarySenseNotes.refinementError = backend.restoreDefinition(
+                                        dictionarySenseNotes.word, dictionarySenseNotes.partOfSpeech,
+                                        dictionarySenseNotes.savedSense.originalDefinition)
+                                        ? "" : qsTr("Could not restore the original definition. Try again.")
+                                    return
+                                }
+                                const settings = root.modelSettings
+                                if (!settings.modelReady())
+                                    return
+                                dictionarySenseNotes.refinementError = ""
+                                dictionarySenseNotes.refinementId = ++root.nextRefinementId
+                                backend.refineDefinition(dictionarySenseNotes.refinementId,
+                                    dictionarySenseNotes.word, dictionarySenseNotes.partOfSpeech,
+                                    dictionarySenseNotes.definition, dictionarySenseNotes.displayedDefinition,
+                                    dictionarySenseNotes.source, settings.provider.endpoint,
+                                    settings.provider.model, settings.apiKey)
+                            }
                         }
 
-                        definitionContent: Text {
-                            text: dictionarySenseNotes.linkedDefinition(modelData.definition
-                                .replace(/\s+(?:\\r\\n|[\\/]n)\s+|\s*[\r\n]+\s*/g, " ")
-                                .replace(/(\bpast )particle(?= of\b)/gi, "$1participle"))
-                            textFormat: Text.StyledText
-                            linkColor: root.accent
-                            onLinkActivated: (link) => root.wordLinkActivated(decodeURIComponent(link))
-                            HoverHandler {
-                                cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        Connections {
+                            target: backend
+                            function onDefinitionRefined(id, error) {
+                                if (id !== dictionarySenseNotes.refinementId)
+                                    return
+                                dictionarySenseNotes.refinementId = 0
+                                dictionarySenseNotes.refinementError = error
                             }
-                            color: root.foreground
-                            font.pixelSize: 16
-                            lineHeight: 1.4
-                            lineHeightMode: Text.ProportionalHeight
-                            wrapMode: Text.WordWrap
+                        }
+
+                        definitionContent: Column {
+                            spacing: 4
+
+                            Text {
+                                width: parent.width
+                                text: dictionarySenseNotes.linkedDefinition(dictionarySenseNotes.displayedDefinition)
+                                textFormat: Text.StyledText
+                                linkColor: root.accent
+                                onLinkActivated: (link) => root.wordLinkActivated(decodeURIComponent(link))
+                                HoverHandler {
+                                    cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                }
+                                color: root.foreground
+                                font.pixelSize: Typography.scaled(16, backend.fontSizePercent)
+                                lineHeight: 1.4
+                                lineHeightMode: Text.ProportionalHeight
+                                wrapMode: Text.Wrap
+                            }
+
+                            Text {
+                                width: parent.width
+                                visible: text.length > 0
+                                text: dictionarySenseNotes.refinementId ? qsTr("Refining definition…")
+                                    : dictionarySenseNotes.refinementError
+                                color: dictionarySenseNotes.refinementError ? "#ff9ba0" : root.hint
+                                font.pixelSize: Typography.scaled(14, backend.fontSizePercent)
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                            }
                         }
 
                         afterDefinition: Text {
@@ -190,7 +249,7 @@ Column {
                                 return shown.join("  ")
                             }
                             color: root.hint
-                            font.pixelSize: 14
+                            font.pixelSize: Typography.scaled(14, backend.fontSizePercent)
                             font.italic: true
                             lineHeight: 1.4
                             lineHeightMode: Text.ProportionalHeight
@@ -208,7 +267,7 @@ Column {
                 Text {
                     text: qsTr("Synonyms")
                     color: root.hint
-                    font.pixelSize: 12
+                    font.pixelSize: Typography.scaled(12, backend.fontSizePercent)
                     font.letterSpacing: 1
                 }
 
@@ -235,7 +294,7 @@ Column {
                                 textFormat: Text.PlainText
                                 text: modelData
                                 color: root.foreground
-                                font.pixelSize: 13
+                                font.pixelSize: Typography.scaled(13, backend.fontSizePercent)
                             }
 
                             MouseArea {
@@ -254,7 +313,7 @@ Column {
                         visible: modelData.synonyms.length > 10
                         text: "+" + (modelData.synonyms.length - 10)
                         color: root.hint
-                        font.pixelSize: 12
+                        font.pixelSize: Typography.scaled(12, backend.fontSizePercent)
                     }
                 }
             }
@@ -267,7 +326,7 @@ Column {
                 Text {
                     text: qsTr("Antonyms")
                     color: root.hint
-                    font.pixelSize: 12
+                    font.pixelSize: Typography.scaled(12, backend.fontSizePercent)
                     font.letterSpacing: 1
                 }
 
@@ -294,7 +353,7 @@ Column {
                                 textFormat: Text.PlainText
                                 text: modelData
                                 color: root.foreground
-                                font.pixelSize: 13
+                                font.pixelSize: Typography.scaled(13, backend.fontSizePercent)
                             }
 
                             MouseArea {
@@ -313,7 +372,7 @@ Column {
                         visible: modelData.antonyms.length > 8
                         text: "+" + (modelData.antonyms.length - 8)
                         color: root.hint
-                        font.pixelSize: 12
+                        font.pixelSize: Typography.scaled(12, backend.fontSizePercent)
                     }
                 }
             }

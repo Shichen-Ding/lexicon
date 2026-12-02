@@ -73,6 +73,8 @@ Column {
     }
 
     required property Component definitionContent
+    property bool definitionActionAlwaysVisible: false
+    property Component definitionAction
     property Component afterDefinition
     property bool addBesideDefinition: false
     // null means closed, and an empty string opens the editor for a new sentence.
@@ -98,6 +100,19 @@ Column {
             Loader {
                 Layout.fillWidth: true
                 sourceComponent: notes.definitionContent
+            }
+
+            Item {
+                visible: notes.definitionAction !== null
+                Layout.preferredWidth: 34
+                Layout.preferredHeight: 34
+                Layout.alignment: Qt.AlignTop
+
+                Loader {
+                    anchors.fill: parent
+                    visible: notes.definitionActionAlwaysVisible || definitionHover.hovered
+                    sourceComponent: notes.definitionAction
+                }
             }
 
             Item {
@@ -128,7 +143,7 @@ Column {
         visible: !notes.addBesideDefinition && notes.sentences.length > 0
         text: qsTr("My sentences")
         color: "#c5b8e0"
-        font.pixelSize: Typography.sectionLabelSize
+        font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent)
         font.weight: Font.Medium
     }
 
@@ -165,7 +180,7 @@ Column {
                     }
                     color: "#f4e6c9"
                     font.italic: true
-                    font.pixelSize: 14
+                    font.pixelSize: Typography.scaled(14, backend.fontSizePercent)
                     wrapMode: Text.Wrap
                 }
 
@@ -301,11 +316,11 @@ Column {
                 color: "#e9e9ec"
             }
         }
+        opacity: hovered || visualFocus ? 1 : 0.72
         background: Rectangle {
+            color: "transparent"
+            border.color: addSentenceButton.visualFocus ? theme.accent : "transparent"
             radius: Math.min(6, theme.radius)
-            color: addSentenceButton.down ? "#4a4a54"
-                : addSentenceButton.hovered ? "#414149" : "#33333b"
-            border.color: addSentenceButton.visualFocus ? theme.accent : "#4a4a54"
         }
         onClicked: notes.originalSentence = ""
     }
@@ -331,7 +346,7 @@ Column {
                 placeholderText: qsTr("Paste or type a source sentence")
                 Accessible.name: editor.original.length ? qsTr("Edit sentence") : placeholderText
                 wrapMode: TextEdit.Wrap
-                font.pixelSize: 14
+                font.pixelSize: Typography.scaled(14, backend.fontSizePercent)
                 topPadding: editor.original.length ? 6 : 12
                 bottomPadding: topPadding
                 implicitHeight: Math.max(editor.original.length ? 0 : 72,

@@ -25,6 +25,21 @@ case "$*" in
         echo '{"full_name":"tester/lexicon-notebook","node_id":"repo","private":true}' > repository
         cat repository
         ;;
+    'api --hostname github.com repos/tester/lexicon-notebook/contents/recent-lookups.json')
+        test -f recent-lookups.json || { echo 'gh: Not Found (HTTP 404)' >&2; exit 1; }
+        cat recent-lookups.json
+        ;;
+    'api --hostname github.com --method PUT repos/tester/lexicon-notebook/contents/recent-lookups.json --input -')
+        cat > history-request
+        content=$(sed -n 's/.*"content":"\([^"]*\)".*/\1/p' history-request)
+        sha=$(cksum history-request | cut -d ' ' -f 1)
+        if test -f recent-lookups.json; then
+            oldsha=$(sed -n 's/.*"sha":"\([^"]*\)".*/\1/p' recent-lookups.json)
+            case "$(cat history-request)" in *'"sha":"'"$oldsha"'"'*) ;; *) exit 3 ;; esac
+        fi
+        printf '{"sha":"%s","content":"%s","encoding":"base64"}\n' "$sha" "$content" > recent-lookups.json
+        echo '{}'
+        ;;
     'api --hostname github.com repos/tester/lexicon-notebook/contents/notebook.json')
         test -f notebook || { echo 'gh: Not Found (HTTP 404)' >&2; exit 1; }
         cat notebook

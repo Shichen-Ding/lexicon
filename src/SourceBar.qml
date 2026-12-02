@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
+import "Typography.js" as Typography
 
 // The switchable dictionary sources, drawn as tabs. Switching keeps the word
 // on screen and asks the new source for it.
@@ -30,7 +31,7 @@ Flow {
                 anchors.centerIn: parent
                 text: modelData.name
                 color: chip.active ? root.accent : root.hint
-                font.pixelSize: 13
+                font.pixelSize: Typography.scaled(13, backend.fontSizePercent)
             }
 
             MouseArea {
