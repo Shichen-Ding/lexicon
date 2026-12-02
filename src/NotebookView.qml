@@ -467,7 +467,7 @@ Column {
                             text: backend.githubSyncEnabled ? qsTr("Sync now") : qsTr("Connect GitHub")
                             enabled: !backend.githubSyncBusy
                             onClicked: {
-                                if (backend.githubSyncEnabled)
+                                if (backend.githubSyncEnabled || Qt.platform.os === "windows")
                                     backend.syncWithGitHub()
                                 else
                                     githubConnectDialog.open()
@@ -636,7 +636,9 @@ Column {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: backend.githubLoginCode.length
-                    ? qsTr("Copy this device activation code, then enter it on GitHub.")
+                    ? (Qt.platform.os === "windows"
+                        ? qsTr("Enter this device code in the browser to approve sign-in.")
+                        : qsTr("Copy this device activation code, then enter it on GitHub."))
                     : backend.githubLoginUrl.length
                         ? qsTr("Open GitHub to approve sign-in.")
                         : qsTr("Waiting for GitHub to provide sign-in instructions…")

@@ -1,5 +1,6 @@
 #include "backend.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -9,6 +10,10 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <utility>
+
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#endif
 
 namespace {
 const QString repositoryName = QStringLiteral("lexicon-notebook");
@@ -35,6 +40,11 @@ Backend::~Backend()
 
 void Backend::initGitHubSync()
 {
+#ifdef Q_OS_WIN
+    m_gitHub.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments *args) {
+        args->flags |= CREATE_NO_WINDOW;
+    });
+#endif
     m_syncTimer.setInterval(60000);
     m_syncAfterEdit.setSingleShot(true);
     m_syncAfterEdit.setInterval(1500);
@@ -186,7 +196,12 @@ void Backend::startGitHubSync(bool allowLogin)
         m_loginActive = true;
         m_syncStatus = tr("Waiting for GitHub sign-in…");
         emit githubSyncChanged();
-        runGitHub({"auth", "login", "--hostname", "github.com", "--web", "--git-protocol", "https", "--skip-ssh-key"},
+        QStringList arguments{"auth", "login", "--hostname", "github.com", "--web",
+                              "--git-protocol", "https", "--skip-ssh-key"};
+#ifdef Q_OS_WIN
+        arguments << "--clipboard";
+#endif
+        runGitHub(arguments,
                   [this, openAccount](bool signedIn, int, const QJsonObject &) {
             m_loginActive = false;
             m_loginCode.clear();
@@ -195,7 +210,7 @@ void Backend::startGitHubSync(bool allowLogin)
             if (signedIn)
                 runGitHub({"api", "--hostname", "github.com", "user"}, openAccount);
             else
-                finishGitHubSync(tr("GitHub sign-in failed. Check that GitHub CLI is installed and try again."));
+                finishGitHubSync(tr("GitHub sign-in did not complete. Try connecting again."));
         }, {}, true);
     });
 }
@@ -251,8 +266,13 @@ void Backend::runGitHub(const QStringList &arguments,
         m_gitHub.closeWriteChannel();
     });
     connect(&m_gitHub, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
-        if (error == QProcess::FailedToStart)
-            finishGitHubSync(tr("Install GitHub CLI (gh) to use GitHub sync."));
+        if (error != QProcess::FailedToStart)
+            return;
+#ifdef Q_OS_WIN
+        finishGitHubSync(tr("Could not start GitHub sign-in. Extract the full Lexicon ZIP and try again."));
+#else
+        finishGitHubSync(tr("Install GitHub CLI (gh) to use GitHub sync."));
+#endif
     });
     connect(&m_gitHub, &QProcess::finished, this, [this, done, loginOutput, login](int exitCode, QProcess::ExitStatus exitStatus) {
         m_gitHubTimeout.stop();
@@ -271,7 +291,11 @@ void Backend::runGitHub(const QStringList &arguments,
     });
     m_gitHubTimeout.start(login ? 15 * 60 * 1000 : 30 * 1000);
     auto executable = QStandardPaths::findExecutable("gh");
-#ifdef Q_OS_LINUX
+#ifdef Q_OS_WIN
+    const QString bundled = QCoreApplication::applicationDirPath() + "/tools/github-cli/bin/gh.exe";
+    if (QFileInfo(bundled).isFile())
+        executable = bundled;
+#elif defined(Q_OS_LINUX)
     if (executable.endsWith("/mise/shims/gh")) {
         auto paths = env.value("PATH").split(QDir::listSeparator(), Qt::SkipEmptyParts);
         paths.removeAll(QFileInfo(executable).absolutePath());

@@ -53,6 +53,24 @@ jobs:
           copy ..\LICENSE package\LICENSE || exit /b 1
           windeployqt --release --compiler-runtime --qmldir ..\src package\lexicon.exe || exit /b 1
 
+      - name: Bundle GitHub sign-in helper
+        shell: pwsh
+        run: |
+          $file = "$env:RUNNER_TEMP/gh_2.106.0_windows_amd64.zip"
+          Invoke-WebRequest "https://github.com/cli/cli/releases/download/v2.106.0/gh_2.106.0_windows_amd64.zip" -OutFile $file
+          $expected = "d406f442ca0baa3d3e9c695e9cded1aa48e67dad3294b8947e5ab84f980b4844"
+          if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $expected) {
+            throw "GitHub CLI archive checksum did not match."
+          }
+          Expand-Archive $file "$env:RUNNER_TEMP/LexiconGitHub"
+          $cli = "$env:RUNNER_TEMP/LexiconGitHub"
+          $target = "build/package/tools/github-cli"
+          New-Item -ItemType Directory -Force "$target/bin" | Out-Null
+          Copy-Item "$cli/bin/gh.exe" "$target/bin/gh.exe"
+          Copy-Item "$cli/LICENSE*" $target
+          & "$target/bin/gh.exe" --version
+          if ($LASTEXITCODE) { throw "Bundled GitHub helper could not start." }
+
       - name: Smoke-test packaged app
         shell: pwsh
         run: |
