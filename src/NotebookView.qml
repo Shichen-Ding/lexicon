@@ -428,7 +428,7 @@ Column {
         standardButtons: Dialog.Close
 
         property int section: 0
-        readonly property var sections: [qsTr("Sync"), qsTr("Wordbook data"), qsTr("Shortcuts"), qsTr("Appearance"), qsTr("Model settings")]
+        readonly property var sections: [qsTr("Sync"), qsTr("Wordbook data"), qsTr("Shortcuts"), qsTr("Appearance"), qsTr("Model settings"), qsTr("Updates")]
         onSectionChanged: settingsPage.contentItem.contentY = 0
 
         contentItem: RowLayout {
@@ -558,6 +558,25 @@ Column {
                         Layout.fillWidth: true
                         visible: settingsDialog.section === 4
                         onSetupRequested: notebook.openSettings(4)
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        visible: settingsDialog.section === 5
+
+                        Button {
+                            ClickCursor {}
+                            text: qsTr("Check for updates")
+                            enabled: !backend.checkingForUpdates
+                            onClicked: backend.checkForUpdates(true)
+                        }
+
+                        Label {
+                            Layout.fillWidth: true
+                            visible: text.length > 0
+                            text: backend.updateStatus
+                            wrapMode: Text.Wrap
+                        }
                     }
 
                     ShortcutSettings {

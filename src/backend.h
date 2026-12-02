@@ -44,6 +44,8 @@ class Backend : public QObject {
     Q_PROPERTY(bool scanningWordForms READ scanningWordForms NOTIFY scanningWordFormsChanged)
     Q_PROPERTY(QVariantList dictionarySenses READ dictionarySenses NOTIFY dictionarySensesChanged)
     Q_PROPERTY(QVariantList notebook READ notebook NOTIFY notebookChanged)
+    Q_PROPERTY(bool checkingForUpdates READ checkingForUpdates NOTIFY updateCheckChanged)
+    Q_PROPERTY(QString updateStatus READ updateStatus NOTIFY updateCheckChanged)
     Q_PROPERTY(bool githubSyncEnabled READ githubSyncEnabled NOTIFY githubSyncChanged)
     Q_PROPERTY(bool githubSyncBusy READ githubSyncBusy NOTIFY githubSyncChanged)
     Q_PROPERTY(QString githubSyncStatus READ githubSyncStatus NOTIFY githubSyncChanged)
@@ -78,6 +80,9 @@ public:
     QVariantList notebook() const { return m_notebook; }
     QVariantList dictionarySenses() const;
 
+    bool checkingForUpdates() const { return m_releaseCheck != nullptr; }
+    QString updateStatus() const { return m_updateStatus; }
+    Q_INVOKABLE void checkForUpdates(bool manual);
     bool githubSyncEnabled() const { return m_syncState.value("enabled").toBool(); }
     bool githubSyncBusy() const { return bool(m_syncLock); }
     QString githubSyncStatus() const { return m_syncStatus; }
@@ -177,6 +182,8 @@ signals:
     void scanningWordFormsChanged();
     void wordFormsScanFinished(int failures);
     void githubSyncChanged();
+    void updateCheckChanged();
+    void updateAvailable(const QString &version, const QString &releaseUrl);
     void wordFrequencyChanged(const QString &word);
 
 private:
@@ -228,6 +235,9 @@ private:
     QTimer m_syncTimer;
     QTimer m_syncAfterEdit;
     QProcess m_gitHub;
+    QProcess *m_releaseCheck = nullptr;
+    QString m_updateStatus;
+    QString m_lastOfferedUpdate;
     QTimer m_gitHubTimeout;
     std::unique_ptr<QLockFile> m_syncLock;
     QString m_syncStatus;

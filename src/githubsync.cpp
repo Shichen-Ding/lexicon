@@ -9,6 +9,7 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
+#include <QVersionNumber>
 #include <utility>
 
 #ifdef Q_OS_WIN
@@ -27,15 +28,113 @@ QJsonObject indexNotebook(const QJsonArray &entries)
     }
     return index;
 }
+QProcessEnvironment gitHubEnvironment()
+{
+    auto env = QProcessEnvironment::systemEnvironment();
+    env.insert("GH_PROMPT_DISABLED", "1");
+    env.insert("NO_COLOR", "1");
+    env.insert("GH_HOST", "github.com");
+    env.remove("GH_DEBUG");
+    env.remove("GH_FORCE_TTY");
+    env.remove("GH_ENTERPRISE_TOKEN");
+    env.remove("GITHUB_ENTERPRISE_TOKEN");
+    env.remove("GH_TOKEN");
+    env.remove("GITHUB_TOKEN");
+    return env;
+}
+
+QString gitHubExecutable([[maybe_unused]] const QProcessEnvironment &env)
+{
+    auto executable = QStandardPaths::findExecutable("gh");
+#ifdef Q_OS_WIN
+    const QString bundled = QCoreApplication::applicationDirPath() + "/tools/github-cli/bin/gh.exe";
+    if (QFileInfo(bundled).isFile())
+        executable = bundled;
+#elif defined(Q_OS_LINUX)
+    if (executable.endsWith("/mise/shims/gh")) {
+        auto paths = env.value("PATH").split(QDir::listSeparator(), Qt::SkipEmptyParts);
+        paths.removeAll(QFileInfo(executable).absolutePath());
+        if (!paths.isEmpty()) {
+            const auto installed = QStandardPaths::findExecutable("gh", paths);
+            if (!installed.isEmpty())
+                executable = installed;
+        }
+    }
+#endif
+    return executable.isEmpty() ? QStringLiteral("gh") : executable;
+}
+
 }
 
 Backend::~Backend()
 {
+    if (m_releaseCheck && m_releaseCheck->state() != QProcess::NotRunning) {
+        m_releaseCheck->disconnect(this);
+        m_releaseCheck->kill();
+        m_releaseCheck->waitForFinished();
+    }
     m_gitHub.disconnect(this);
     if (m_gitHub.state() != QProcess::NotRunning) {
         m_gitHub.kill();
         m_gitHub.waitForFinished();
     }
+}
+
+void Backend::checkForUpdates(bool manual)
+{
+    if (m_releaseCheck)
+        return;
+
+    auto *process = new QProcess(this);
+    m_releaseCheck = process;
+    process->setProcessEnvironment(gitHubEnvironment());
+#ifdef Q_OS_WIN
+    process->setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments *args) {
+        args->flags |= CREATE_NO_WINDOW;
+    });
+#endif
+    m_updateStatus = tr("Checking for updates…");
+    emit updateCheckChanged();
+
+    const auto complete = [this, process, manual](bool ok) {
+        m_releaseCheck = nullptr;
+        process->deleteLater();
+        const auto release = QJsonDocument::fromJson(process->readAllStandardOutput()).object();
+        const QString tag = release.value("tag_name").toString();
+        static const QRegularExpression versionTag(QStringLiteral(R"(\Av([0-9]+\.[0-9]+\.[0-9]+)\z)"));
+        const auto match = versionTag.match(tag);
+        const auto installed = QVersionNumber::fromString(QCoreApplication::applicationVersion());
+        const auto available = QVersionNumber::fromString(match.captured(1));
+        if (!ok) {
+            m_updateStatus = tr("Could not check for updates. Sign in to GitHub with access to the Lexicon repository and try again.");
+        } else if (available.isNull() || installed.isNull()
+                   || release.value("draft").toBool() || release.value("prerelease").toBool()) {
+            m_updateStatus = tr("No stable update information was available.");
+        } else if (available <= installed) {
+            m_updateStatus = tr("Lexicon is up to date.");
+        } else {
+            m_updateStatus = tr("Lexicon %1 is available.").arg(available.toString());
+            if (manual || m_lastOfferedUpdate != tag) {
+                m_lastOfferedUpdate = tag;
+                emit updateAvailable(available.toString(),
+                    QStringLiteral("https://github.com/Shichen-Ding/lexicon/releases/tag/") + tag);
+            }
+        }
+        emit updateCheckChanged();
+    };
+    connect(process, &QProcess::finished, this, [complete](int exitCode, QProcess::ExitStatus status) {
+        complete(exitCode == 0 && status == QProcess::NormalExit);
+    });
+    connect(process, &QProcess::errorOccurred, this, [complete](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart)
+            complete(false);
+    });
+    QTimer::singleShot(15000, process, [process] {
+        if (process->state() != QProcess::NotRunning)
+            process->kill();
+    });
+    process->start(gitHubExecutable(process->processEnvironment()),
+                   {"api", "--hostname", "github.com", "repos/Shichen-Ding/lexicon/releases/latest"});
 }
 
 void Backend::initGitHubSync()
@@ -223,16 +322,7 @@ void Backend::runGitHub(const QStringList &arguments,
 {
     // Every command runs to completion before the next one starts.
     m_gitHub.disconnect(this);
-    auto env = QProcessEnvironment::systemEnvironment();
-    env.insert("GH_PROMPT_DISABLED", "1");
-    env.insert("NO_COLOR", "1");
-    env.insert("GH_HOST", "github.com");
-    env.remove("GH_DEBUG");
-    env.remove("GH_FORCE_TTY");
-    env.remove("GH_ENTERPRISE_TOKEN");
-    env.remove("GITHUB_ENTERPRISE_TOKEN");
-    env.remove("GH_TOKEN");
-    env.remove("GITHUB_TOKEN");
+    const auto env = gitHubEnvironment();
     m_gitHub.setProcessEnvironment(env);
 
     // gh versions differ in which stream they use for sign-in instructions.
@@ -292,23 +382,7 @@ void Backend::runGitHub(const QStringList &arguments,
         done(exitStatus == QProcess::NormalExit && exitCode == 0, status, output);
     });
     m_gitHubTimeout.start(login ? 15 * 60 * 1000 : 30 * 1000);
-    auto executable = QStandardPaths::findExecutable("gh");
-#ifdef Q_OS_WIN
-    const QString bundled = QCoreApplication::applicationDirPath() + "/tools/github-cli/bin/gh.exe";
-    if (QFileInfo(bundled).isFile())
-        executable = bundled;
-#elif defined(Q_OS_LINUX)
-    if (executable.endsWith("/mise/shims/gh")) {
-        auto paths = env.value("PATH").split(QDir::listSeparator(), Qt::SkipEmptyParts);
-        paths.removeAll(QFileInfo(executable).absolutePath());
-        if (!paths.isEmpty()) {
-            const auto installed = QStandardPaths::findExecutable("gh", paths);
-            if (!installed.isEmpty())
-                executable = installed;
-        }
-    }
-#endif
-    m_gitHub.start(executable.isEmpty() ? QStringLiteral("gh") : executable, arguments);
+    m_gitHub.start(gitHubExecutable(env), arguments);
 }
 
 void Backend::findGitHubRepository(const QString &owner)

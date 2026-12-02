@@ -57,6 +57,68 @@ ApplicationWindow {
             * backend.fontSizePercent / 100
     }
 
+    Timer {
+        interval: 2500
+        running: true
+        onTriggered: backend.checkForUpdates(false)
+    }
+
+    Timer {
+        interval: 60 * 60 * 1000
+        running: true
+        repeat: true
+        onTriggered: backend.checkForUpdates(false)
+    }
+
+    Connections {
+        target: backend
+        function onUpdateAvailable(version, releaseUrl) {
+            updateCard.version = version
+            updateCard.releaseUrl = releaseUrl
+            updateCard.open()
+        }
+    }
+
+    Dialog {
+        id: updateCard
+        objectName: "updateCard"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(405, parent.width - 24)
+        modal: true
+        title: qsTr("Lexicon update available")
+        property string version: ""
+        property string releaseUrl: ""
+
+        ColumnLayout {
+            width: parent.width
+
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Lexicon %1 is available. You're using %2.")
+                    .arg(updateCard.version).arg(Qt.application.version)
+                wrapMode: Text.Wrap
+            }
+        }
+
+        footer: DialogButtonBox {
+            Button {
+                ClickCursor {}
+                text: qsTr("Later")
+                onClicked: updateCard.close()
+            }
+
+            Button {
+                ClickCursor {}
+                text: qsTr("View download")
+                onClicked: {
+                    if (Qt.openUrlExternally(updateCard.releaseUrl))
+                        updateCard.close()
+                }
+            }
+        }
+    }
+
     function lookup(word, source) {
         word = (word || "").trim()
         if (word.length === 0)
@@ -249,14 +311,26 @@ ApplicationWindow {
                     height: parent.height
                     anchors.horizontalCenter: parent.horizontalCenter
 
-                    Text {
+                    Row {
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "LEXICON"
-                        color: win.textSecondary
-                        font.pixelSize: Typography.scaled(13, backend.fontSizePercent)
-                        font.weight: Font.DemiBold
-                        font.letterSpacing: 2.6
+                        spacing: 9
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "LEXICON"
+                            color: win.textSecondary
+                            font.pixelSize: Typography.scaled(13, backend.fontSizePercent)
+                            font.weight: Font.DemiBold
+                            font.letterSpacing: 2.6
+                        }
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Qt.application.version
+                            color: win.textSecondary
+                            font.pixelSize: Typography.scaled(11, backend.fontSizePercent)
+                        }
                     }
                 }
             }
