@@ -15,7 +15,7 @@ Column {
 
     Label {
         text: qsTr("Suggested revision")
-        font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent)
+        font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
         font.weight: Font.DemiBold
     }
 
@@ -46,7 +46,7 @@ Column {
 
     Label {
         text: qsTr("Editor’s notes")
-        font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent)
+        font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
         font.weight: Font.DemiBold
     }
 

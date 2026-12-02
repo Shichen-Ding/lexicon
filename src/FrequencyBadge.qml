@@ -17,7 +17,7 @@ AbstractButton {
 
     visible: phrase || share > 0
     hoverEnabled: true
-    font.pixelSize: Typography.scaled(12, backend.fontSizePercent)
+    font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
     font.weight: Font.DemiBold
     horizontalPadding: 8
     verticalPadding: 4

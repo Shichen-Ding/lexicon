@@ -84,7 +84,7 @@ Column {
 
     Label {
         text: qsTr("Exercise")
-        font.pixelSize: Typography.scaled(20, backend.fontSizePercent)
+        font.pixelSize: Typography.scaled(20, backend.fontSizePercent, Window.window)
         font.weight: Font.DemiBold
     }
 
@@ -126,7 +126,7 @@ Column {
         text: practice.selectedExercise ? practice.selectedExercise.topic : ""
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
-        font.pixelSize: Typography.scaled(18, backend.fontSizePercent)
+        font.pixelSize: Typography.scaled(18, backend.fontSizePercent, Window.window)
         font.weight: Font.DemiBold
     }
 
@@ -135,7 +135,7 @@ Column {
         visible: !!practice.selectedExercise
         text: qsTr("Refine section sends that answer, its question, the topic, and Wordbook headwords. Submit sends the full essay and topic to the configured model.")
         opacity: 0.78
-        font.pixelSize: Typography.scaled(12, backend.fontSizePercent)
+        font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
         wrapMode: Text.Wrap
     }
 
@@ -197,7 +197,7 @@ Column {
 
                 Label {
                     text: section.modelData.title
-                    font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent)
+                    font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
                     font.weight: Font.DemiBold
                     wrapMode: Text.Wrap
                     Layout.maximumWidth: section.width - requiredMarker.width - requiredError.width - 8
@@ -208,7 +208,7 @@ Column {
                     visible: section.requiredSection
                     text: "*"
                     color: "#ff777e"
-                    font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent)
+                    font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
                     font.weight: Font.DemiBold
                 }
 
@@ -335,7 +335,7 @@ Column {
 
         Label {
             text: qsTr("Essay overview")
-            font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent)
+            font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
             font.weight: Font.DemiBold
         }
 
@@ -352,7 +352,7 @@ Column {
 
         Label {
             text: qsTr("Suggested improvements")
-            font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent)
+            font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
             font.weight: Font.DemiBold
         }
 

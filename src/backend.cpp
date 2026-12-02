@@ -1710,7 +1710,7 @@ bool validAccentOverride(const QString &color)
 
 void Backend::setFontSizePercent(int percent)
 {
-    if (percent < 80 || percent > 120 || percent % 10 != 0 || percent == m_fontSizePercent)
+    if (percent < 70 || percent > 130 || percent % 10 != 0 || percent == m_fontSizePercent)
         return;
     m_fontSizePercent = percent;
     saveState();
@@ -1750,7 +1750,7 @@ void Backend::loadState()
         m_wordbookSortOrder = sortOrder;
 
     const int fontSize = root.value("fontSizePercent").toInt(100);
-    if (fontSize >= 80 && fontSize <= 120 && fontSize % 10 == 0)
+    if (fontSize >= 70 && fontSize <= 130 && fontSize % 10 == 0)
         m_fontSizePercent = fontSize;
 
     const QString savedAccent = root.value("accentOverride").toString().toUpper();

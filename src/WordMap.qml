@@ -141,7 +141,7 @@ Column {
                 verticalAlignment: Text.AlignVCenter
                 text: map.selectedTopic?.term || ""
                 textFormat: Text.PlainText
-                font.pixelSize: Typography.scaled(19, backend.fontSizePercent)
+                font.pixelSize: Typography.scaled(19, backend.fontSizePercent, Window.window)
                 font.weight: Font.DemiBold
                 wrapMode: Text.Wrap
             }

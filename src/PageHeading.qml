@@ -18,7 +18,7 @@ RowLayout {
     Label {
         Layout.fillWidth: true
         text: heading.title
-        font.pixelSize: Typography.scaled(24, backend.fontSizePercent)
+        font.pixelSize: Typography.scaled(24, backend.fontSizePercent, Window.window)
         font.weight: Font.DemiBold
         wrapMode: Text.Wrap
     }

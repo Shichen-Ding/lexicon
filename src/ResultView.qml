@@ -65,7 +65,7 @@ Column {
             width: parent.width
             text: root.word
             color: root.foreground
-            font.pixelSize: Typography.scaled(root.compact ? 32 : 42, backend.fontSizePercent)
+            font.pixelSize: Typography.scaled(root.compact ? 32 : 42, backend.fontSizePercent, Window.window)
             font.weight: Font.DemiBold
             font.letterSpacing: -0.4
             wrapMode: Text.Wrap
@@ -82,7 +82,7 @@ Column {
             visible: text.length > 0
             text: root.pronunciations.slice(0, 3).join("   ·   ")
             color: root.hint
-            font.pixelSize: Typography.scaled(15, backend.fontSizePercent)
+            font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
             wrapMode: Text.Wrap
         }
 
@@ -91,7 +91,7 @@ Column {
             visible: text.length > 0
             text: root.formsText
             color: root.hint
-            font.pixelSize: Typography.scaled(13, backend.fontSizePercent)
+            font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
             wrapMode: Text.Wrap
         }
     }
@@ -110,7 +110,7 @@ Column {
                 text: (modelData.partOfSpeech || "").toUpperCase()
                 visible: text.length > 0
                 color: root.accent
-                font.pixelSize: Typography.scaled(12, backend.fontSizePercent)
+                font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
                 font.weight: Font.Medium
                 font.letterSpacing: 1.4
             }
@@ -126,7 +126,7 @@ Column {
                         width: 24
                         text: (index + 1) + "."
                         color: root.hint
-                        font.pixelSize: Typography.scaled(15, backend.fontSizePercent)
+                        font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
                         horizontalAlignment: Text.AlignRight
                     }
 
@@ -213,7 +213,7 @@ Column {
                                     cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
                                 }
                                 color: root.foreground
-                                font.pixelSize: Typography.scaled(16, backend.fontSizePercent)
+                                font.pixelSize: Typography.scaled(16, backend.fontSizePercent, Window.window)
                                 lineHeight: 1.4
                                 lineHeightMode: Text.ProportionalHeight
                                 wrapMode: Text.Wrap
@@ -225,7 +225,7 @@ Column {
                                 text: dictionarySenseNotes.refinementId ? qsTr("Refining definition…")
                                     : dictionarySenseNotes.refinementError
                                 color: dictionarySenseNotes.refinementError ? "#ff9ba0" : root.hint
-                                font.pixelSize: Typography.scaled(14, backend.fontSizePercent)
+                                font.pixelSize: Typography.scaled(14, backend.fontSizePercent, Window.window)
                                 textFormat: Text.PlainText
                                 wrapMode: Text.Wrap
                             }
@@ -249,7 +249,7 @@ Column {
                                 return shown.join("  ")
                             }
                             color: root.hint
-                            font.pixelSize: Typography.scaled(14, backend.fontSizePercent)
+                            font.pixelSize: Typography.scaled(14, backend.fontSizePercent, Window.window)
                             font.italic: true
                             lineHeight: 1.4
                             lineHeightMode: Text.ProportionalHeight
@@ -267,7 +267,7 @@ Column {
                 Text {
                     text: qsTr("Synonyms")
                     color: root.hint
-                    font.pixelSize: Typography.scaled(12, backend.fontSizePercent)
+                    font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
                     font.letterSpacing: 1
                 }
 
@@ -294,7 +294,7 @@ Column {
                                 textFormat: Text.PlainText
                                 text: modelData
                                 color: root.foreground
-                                font.pixelSize: Typography.scaled(13, backend.fontSizePercent)
+                                font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
                             }
 
                             MouseArea {
@@ -313,7 +313,7 @@ Column {
                         visible: modelData.synonyms.length > 10
                         text: "+" + (modelData.synonyms.length - 10)
                         color: root.hint
-                        font.pixelSize: Typography.scaled(12, backend.fontSizePercent)
+                        font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
                     }
                 }
             }
@@ -326,7 +326,7 @@ Column {
                 Text {
                     text: qsTr("Antonyms")
                     color: root.hint
-                    font.pixelSize: Typography.scaled(12, backend.fontSizePercent)
+                    font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
                     font.letterSpacing: 1
                 }
 
@@ -353,7 +353,7 @@ Column {
                                 textFormat: Text.PlainText
                                 text: modelData
                                 color: root.foreground
-                                font.pixelSize: Typography.scaled(13, backend.fontSizePercent)
+                                font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
                             }
 
                             MouseArea {
@@ -372,7 +372,7 @@ Column {
                         visible: modelData.antonyms.length > 8
                         text: "+" + (modelData.antonyms.length - 8)
                         color: root.hint
-                        font.pixelSize: Typography.scaled(12, backend.fontSizePercent)
+                        font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
                     }
                 }
             }

@@ -31,7 +31,7 @@ Flow {
                 anchors.centerIn: parent
                 text: modelData.name
                 color: chip.active ? root.accent : root.hint
-                font.pixelSize: Typography.scaled(13, backend.fontSizePercent)
+                font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
             }
 
             MouseArea {

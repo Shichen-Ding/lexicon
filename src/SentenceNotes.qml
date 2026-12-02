@@ -143,7 +143,7 @@ Column {
         visible: !notes.addBesideDefinition && notes.sentences.length > 0
         text: qsTr("My sentences")
         color: "#c5b8e0"
-        font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent)
+        font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
         font.weight: Font.Medium
     }
 
@@ -180,7 +180,7 @@ Column {
                     }
                     color: "#f4e6c9"
                     font.italic: true
-                    font.pixelSize: Typography.scaled(14, backend.fontSizePercent)
+                    font.pixelSize: Typography.scaled(14, backend.fontSizePercent, Window.window)
                     wrapMode: Text.Wrap
                 }
 
@@ -346,7 +346,7 @@ Column {
                 placeholderText: qsTr("Paste or type a source sentence")
                 Accessible.name: editor.original.length ? qsTr("Edit sentence") : placeholderText
                 wrapMode: TextEdit.Wrap
-                font.pixelSize: Typography.scaled(14, backend.fontSizePercent)
+                font.pixelSize: Typography.scaled(14, backend.fontSizePercent, Window.window)
                 topPadding: editor.original.length ? 6 : 12
                 bottomPadding: topPadding
                 implicitHeight: Math.max(editor.original.length ? 0 : 72,

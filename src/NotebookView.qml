@@ -271,7 +271,7 @@ Column {
                 Layout.preferredWidth: notebook.width * (notebook.compact ? 0.75 : 0.50)
                 Layout.maximumWidth: Layout.preferredWidth
                 Layout.preferredHeight: order.implicitHeight
-                font.pixelSize: Typography.scaled(notebook.listWordSize, backend.fontSizePercent)
+                font.pixelSize: Typography.scaled(notebook.listWordSize, backend.fontSizePercent, Window.window)
                 topPadding: 5
                 bottomPadding: 5
                 leftPadding: searchIcon.width + 12
@@ -323,7 +323,7 @@ Column {
             Label {
                 visible: !notebook.compact
                 text: qsTr("Sort by")
-                font.pixelSize: Typography.scaled(notebook.listWordSize, backend.fontSizePercent)
+                font.pixelSize: Typography.scaled(notebook.listWordSize, backend.fontSizePercent, Window.window)
                 Layout.rightMargin: 7
             }
 
@@ -341,7 +341,7 @@ Column {
                 readonly property int indicatorInset: 12
                 leftPadding: mirrored ? indicatorInset + indicator.width + indicatorGap : leadingPadding
                 rightPadding: mirrored ? leadingPadding : indicatorInset + indicator.width + indicatorGap
-                font.pixelSize: Typography.scaled(notebook.listWordSize, backend.fontSizePercent)
+                font.pixelSize: Typography.scaled(notebook.listWordSize, backend.fontSizePercent, Window.window)
                 model: [qsTr("Recently"), qsTr("Date"), qsTr("A-Z"), qsTr("Rarity")]
                 Accessible.name: qsTr("Sort words")
 
@@ -390,7 +390,7 @@ Column {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: qsTr("Empty")
                 color: "#9898a2"
-                font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent)
+                font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
             }
         }
     }
@@ -454,7 +454,7 @@ Column {
                     Label {
                         Layout.fillWidth: true
                         text: settingsDialog.section === 0 ? qsTr("GitHub sync") : settingsDialog.sections[settingsDialog.section]
-                        font.pixelSize: Typography.scaled(19, backend.fontSizePercent)
+                        font.pixelSize: Typography.scaled(19, backend.fontSizePercent, Window.window)
                         font.weight: Font.DemiBold
                         wrapMode: Text.Wrap
                     }
@@ -612,8 +612,8 @@ Column {
                             id: fontSizeSlider
                             Layout.fillWidth: true
                             Layout.minimumWidth: 0
-                            from: 80
-                            to: 120
+                            from: 70
+                            to: 130
                             stepSize: 10
                             snapMode: Slider.SnapAlways
                             value: backend.fontSizePercent
@@ -637,16 +637,19 @@ Column {
                                 }
 
                                 Repeater {
-                                    model: 5
+                                    id: fontSizeTicks
+                                    model: (fontSizeSlider.to - fontSizeSlider.from) / fontSizeSlider.stepSize + 1
 
                                     Rectangle {
                                         required property int index
+                                        readonly property bool defaultTick:
+                                            fontSizeSlider.from + index * fontSizeSlider.stepSize === 100
                                         x: fontSizeSlider.handle.width / 2
-                                            + index * (parent.width - fontSizeSlider.handle.width) / 4 - width / 2
+                                            + index * (parent.width - fontSizeSlider.handle.width) / (fontSizeTicks.count - 1) - width / 2
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: 2
-                                        height: index === 2 ? 12 : 8
-                                        color: index === 2 ? theme.accent : "#90909b"
+                                        height: defaultTick ? 12 : 8
+                                        color: defaultTick ? theme.accent : "#90909b"
                                     }
                                 }
                             }
@@ -850,7 +853,7 @@ Column {
                 rightPadding: 12
                 text: qsTr("Total recorded: %L1").arg(notebook.savedEntries.length)
                 color: "#9898a2"
-                font.pixelSize: Typography.scaled(11, backend.fontSizePercent)
+                font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
                 wrapMode: Text.Wrap
             }
 
@@ -882,7 +885,7 @@ Column {
                             text: folded ? "+" : "−"
                             hoverEnabled: true
                             Material.foreground: hovered ? "#ffffff" : "#b8b8c4"
-                            font.pixelSize: Typography.scaled(Math.round(Typography.sectionLabelSize * 1.2), backend.fontSizePercent)
+                            font.pixelSize: Typography.scaled(Math.round(Typography.sectionLabelSize * 1.2), backend.fontSizePercent, Window.window)
                             leftPadding: 0
                             rightPadding: 0
                             Layout.preferredWidth: notebook.rarityNameInset - categoryHeading.spacing
@@ -900,7 +903,7 @@ Column {
                                 - rarityCount.implicitWidth - categoryHeading.spacing - 3)
                             text: rarityHeading.visible ? Frequency.label(listRow.modelData.tier) : ""
                             color: rarityHeading.visible ? Frequency.color(listRow.modelData.tier) : "#9898a2"
-                            font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent)
+                            font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
                             font.weight: Font.DemiBold
                             elide: Text.ElideRight
                         }
@@ -909,7 +912,7 @@ Column {
                             id: rarityCount
                             text: rarityHeading.visible ? qsTr("(%1)").arg(listRow.modelData.tierCount) : ""
                             color: "#9898a2"
-                            font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent)
+                            font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
                             Layout.rightMargin: 3
                         }
 
@@ -949,7 +952,7 @@ Column {
                                 width: parent.width
                                 text: listRow.modelData.word
                                 color: wordItem.highlighted ? "#ffffff" : "#b8b8c4"
-                                font.pixelSize: Typography.scaled(notebook.listWordSize, backend.fontSizePercent)
+                                font.pixelSize: Typography.scaled(notebook.listWordSize, backend.fontSizePercent, Window.window)
                                 font.bold: wordItem.highlighted
                                 textFormat: Text.PlainText
                                 wrapMode: Text.Wrap
@@ -960,7 +963,7 @@ Column {
                                 visible: text.length > 0
                                 text: notebook.searchPreview(listRow.modelData.word)
                                 textFormat: Text.StyledText
-                                font.pixelSize: Typography.scaled(12, backend.fontSizePercent)
+                                font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
                                 color: "#b8b8c4"
                                 wrapMode: Text.Wrap
                                 maximumLineCount: 3
@@ -1020,7 +1023,7 @@ Column {
                         horizontalAlignment: Text.AlignRight
                         wrapMode: Text.Wrap
                         opacity: 0.72
-                        font.pixelSize: Typography.scaled(12, backend.fontSizePercent)
+                        font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
 
                         HoverHandler { id: encounteredHover }
                         HoverTip {
@@ -1035,7 +1038,7 @@ Column {
                     text: notebook.entry ? notebook.entry.word : ""
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
-                    font.pixelSize: Typography.scaled(39, backend.fontSizePercent)
+                    font.pixelSize: Typography.scaled(39, backend.fontSizePercent, Window.window)
                     font.weight: Font.DemiBold
                 }
 
@@ -1048,7 +1051,7 @@ Column {
                         ToolButton {
                             ClickCursor {}
                             text: qsTr("Look up")
-                            font.pixelSize: Typography.scaled(12, backend.fontSizePercent)
+                            font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
                             horizontalPadding: 7
                             onClicked: notebook.lookupRequested(notebook.entry.word)
                         }
@@ -1057,7 +1060,7 @@ Column {
                             ClickCursor {}
                             Material.foreground: notebook.deleteColor
                             text: qsTr("Delete")
-                            font.pixelSize: Typography.scaled(12, backend.fontSizePercent)
+                            font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
                             horizontalPadding: 7
                             onClicked: deleteDialog.showFor(notebook.entry.word)
                         }
@@ -1140,7 +1143,7 @@ Column {
                                 textFormat: Text.StyledText
                                 linkColor: theme.accent
                                 wrapMode: Text.Wrap
-                                font.pixelSize: Typography.scaled(17, backend.fontSizePercent)
+                                font.pixelSize: Typography.scaled(17, backend.fontSizePercent, Window.window)
                                 onLinkActivated: (link) => notebook.openWord(decodeURIComponent(link))
                                 HoverHandler {
                                     cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor

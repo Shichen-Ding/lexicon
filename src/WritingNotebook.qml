@@ -78,14 +78,14 @@ Column {
             ClickCursor {}
             width: implicitWidth
             text: qsTr("Free writing")
-            font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent)
+            font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
         }
 
         TabButton {
             ClickCursor {}
             width: implicitWidth
             text: qsTr("Structured Writing")
-            font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent)
+            font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
         }
     }
 
@@ -129,7 +129,7 @@ Column {
             text: qsTr("Refine draft sends your draft and Wordbook headwords to the configured model.")
             wrapMode: Text.Wrap
             opacity: 0.78
-            font.pixelSize: Typography.scaled(12, backend.fontSizePercent)
+            font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
         }
 
         TextArea {
