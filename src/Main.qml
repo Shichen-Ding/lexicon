@@ -429,7 +429,7 @@ ApplicationWindow {
 
                     NotebookView {
                         id: notebook
-                        headingSearchGap: win.headingSearchGap
+                        headingSearchGap: Math.round(win.headingSearchGap * 1.2)
                         viewportHeight: scroll.availableHeight - (win.shortWindow ? 24 : 64)
                         width: Math.min(760, page.width - 2 * win.pageMargin)
                         x: (page.width - width) / 2
