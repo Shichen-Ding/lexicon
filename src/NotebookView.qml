@@ -259,27 +259,6 @@ Column {
             title: qsTr("Wordbook - List")
         }
 
-        Flow {
-            width: notebook.width
-            spacing: 8
-            visible: notebook.entry !== null && (backend.scanningWordForms || notebook.wordFormsFailures > 0)
-
-            Label {
-                text: backend.scanningWordForms
-                    ? qsTr("Finding word forms…")
-                    : qsTr("Could not check %n word(s).", "", notebook.wordFormsFailures)
-                width: Math.min(implicitWidth, notebook.width)
-                wrapMode: Text.Wrap
-            }
-
-            Button {
-                ClickCursor {}
-                text: qsTr("Retry word forms")
-                visible: !backend.scanningWordForms
-                onClicked: backend.retryWordForms()
-            }
-        }
-
         RowLayout {
             width: notebook.width
             visible: notebook.savedEntries.length > 0
@@ -1196,6 +1175,27 @@ Column {
                     }
                 }
             }
+        }
+    }
+
+    Flow {
+        width: notebook.width
+        spacing: 8
+        visible: notebook.entry !== null && (backend.scanningWordForms || notebook.wordFormsFailures > 0)
+
+        Label {
+            text: backend.scanningWordForms
+                ? qsTr("Finding word forms…")
+                : qsTr("Could not check %n word(s).", "", notebook.wordFormsFailures)
+            width: Math.min(implicitWidth, notebook.width)
+            wrapMode: Text.Wrap
+        }
+
+        Button {
+            ClickCursor {}
+            text: qsTr("Retry word forms")
+            visible: !backend.scanningWordForms
+            onClicked: backend.retryWordForms()
         }
     }
 
