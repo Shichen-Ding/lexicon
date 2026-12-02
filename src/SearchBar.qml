@@ -7,6 +7,8 @@ Item {
     objectName: "searchBar"
     implicitHeight: bar.height
     property alias field: input
+    property bool compact: false
+    property int maximumSuggestionsHeight: 212
     property int highlighted: -1
     property color foreground: "#e9e9ec"
     property color hint: "#9898a2"
@@ -15,6 +17,7 @@ Item {
     property color accent: theme.accent
 
     signal searchRequested(string word)
+    signal searchCleared()
 
     readonly property bool suggestionsOpen: backend.suggestions.length > 0 && input.activeFocus
 
@@ -23,8 +26,21 @@ Item {
         input.selectAll()
     }
 
+    function releaseFocusAt(item, position) {
+        if (input.activeFocus && !bar.contains(bar.mapFromItem(item, position))
+                && !(panel.visible && panel.contains(panel.mapFromItem(item, position))))
+            input.focus = false
+    }
+
     function setText(text) {
         input.text = text
+    }
+
+    function clearField() {
+        input.clear()
+        root.highlighted = -1
+        root.searchCleared()
+        input.forceActiveFocus()
     }
 
     function submit(text) {
@@ -46,7 +62,7 @@ Item {
     Rectangle {
         id: bar
         width: parent.width
-        height: 52
+        height: root.compact ? 44 : 52
         radius: Math.min(12, theme.radius)
         color: root.surface
         border.width: 1
@@ -83,6 +99,7 @@ Item {
             anchors.left: magnifier.right
             anchors.leftMargin: 12
             anchors.baseline: input.baseline
+            visible: !root.compact
             text: qsTr("define")
             color: root.hint
             font.pixelSize: 17
@@ -90,10 +107,10 @@ Item {
 
         TextField {
             id: input
-            anchors.left: prefix.right
-            anchors.leftMargin: 8
-            anchors.right: parent.right
-            anchors.rightMargin: 14
+            anchors.left: root.compact ? magnifier.right : prefix.right
+            anchors.leftMargin: root.compact ? 12 : 8
+            anchors.right: clearButton.visible ? clearButton.left : parent.right
+            anchors.rightMargin: clearButton.visible ? 4 : 14
             anchors.verticalCenter: parent.verticalCenter
             background: null
             // The Material style keeps its own 16px side padding even when
@@ -108,39 +125,69 @@ Item {
             selectionColor: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.5)
             selectedTextColor: "white"
 
-            onTextEdited: backend.updateSuggestions(text)
+            onTextEdited: {
+                if (text.trim().length)
+                    backend.updateSuggestions(text)
+                else
+                    root.searchCleared()
+            }
             onActiveFocusChanged: {
                 if (!activeFocus)
                     backend.clearSuggestions()
             }
 
             Keys.onPressed: (event) => {
-                if (event.key === Qt.Key_Down) {
+                const key = backend.shortcutKey(event.key, event.modifiers)
+                const shortcuts = backend.shortcuts
+                if (shortcuts.nextSuggestion.includes(key)) {
                     if (backend.suggestions.length > 0)
                         root.highlighted = Math.min(root.highlighted + 1, backend.suggestions.length - 1)
                     event.accepted = true
-                } else if (event.key === Qt.Key_Up) {
+                } else if (shortcuts.previousSuggestion.includes(key)) {
                     if (backend.suggestions.length > 0)
                         root.highlighted = Math.max(root.highlighted - 1, 0)
                     event.accepted = true
-                } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                } else if (shortcuts.search.includes(key)) {
                     const word = root.highlighted >= 0 && root.highlighted < backend.suggestions.length
                                ? backend.suggestions[root.highlighted]
                                : input.text
                     root.submit(word)
                     event.accepted = true
-                } else if (event.key === Qt.Key_Escape) {
+                } else if (shortcuts.leaveSearch.includes(key)) {
                     if (root.suggestionsOpen) {
                         backend.clearSuggestions()
                         root.highlighted = -1
                     } else if (input.text.length > 0) {
-                        input.text = ""
+                        root.clearField()
                     } else {
                         input.focus = false
                     }
                     event.accepted = true
                 }
             }
+        }
+
+        ToolButton {
+            ClickCursor {}
+            id: clearButton
+            objectName: "clearSearchButton"
+            anchors.right: parent.right
+            anchors.rightMargin: 6
+            anchors.verticalCenter: parent.verticalCenter
+            width: 32
+            height: 32
+            visible: input.text.length > 0
+            focusPolicy: Qt.TabFocus
+            display: AbstractButton.IconOnly
+            icon.source: "qrc:/icons/clear.svg"
+            icon.width: 16
+            icon.height: 16
+            Accessible.name: qsTr("Clear search")
+            HoverTip {
+                text: parent.Accessible.name
+                visible: parent.hovered
+            }
+            onClicked: root.clearField()
         }
 
         // The hint is a plain Text instead of placeholderText because the
@@ -162,8 +209,8 @@ Item {
         anchors.top: bar.bottom
         anchors.topMargin: 6
         width: bar.width
-        height: visible ? Math.min(backend.suggestions.length, 6) * 34 + 8 : 0
-        visible: root.suggestionsOpen
+        height: visible ? Math.min(root.maximumSuggestionsHeight, Math.min(backend.suggestions.length, 6) * 34 + 8) : 0
+        visible: root.suggestionsOpen && root.maximumSuggestionsHeight >= 42
         z: 50
         radius: Math.min(10, theme.radius)
         color: root.surface
@@ -176,6 +223,12 @@ Item {
             anchors.margins: 4
             clip: true
             model: backend.suggestions
+            currentIndex: root.highlighted
+            onCurrentIndexChanged: {
+                if (currentIndex >= 0)
+                    positionViewAtIndex(currentIndex, ListView.Contain)
+            }
+            ScrollBar.vertical: ScrollBar {}
 
             delegate: Rectangle {
                 width: ListView.view ? ListView.view.width : 0

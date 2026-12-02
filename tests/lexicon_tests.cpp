@@ -1,5 +1,11 @@
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QNetworkProxy>
+#include <QNetworkReply>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -15,7 +21,7 @@ private slots:
     void sourcesHaveDistinctIds()
     {
         const auto sources = Dictionary::sources();
-        QCOMPARE(sources.size(), 3);
+        QCOMPARE(sources.size(), 4);
         QStringList ids;
         for (const auto &source : sources) {
             QVERIFY(!source.id.isEmpty());
@@ -23,7 +29,60 @@ private slots:
             ids << source.id;
         }
         ids.removeDuplicates();
-        QCOMPARE(ids.size(), 3);
+        QCOMPARE(ids.size(), 4);
+    }
+
+    void cambridgeUsesPhraseSlugsAndParsesDefinitions()
+    {
+        QCOMPARE(Dictionary::url("cambridge", " Never   hear the end of it "),
+                 QString("https://dictionary-api.eliaschen.dev/api/dictionary/en/never-hear-the-end-of-it"));
+        const auto entries = Dictionary::parse("cambridge", "bank", R"({
+            "word": "bank",
+            "definition": [
+                {"pos":"noun","text":"A financial institution","example":[{"text":"The bank opens at nine."}]},
+                {"pos":"verb","text":"To deposit money"},
+                {"pos":"noun","text":"The ground beside a river"}
+            ],
+            "pronunciation":[{"pos":"verb, noun","lang":"us","pron":"/bæŋk/"}]
+        })");
+        QCOMPARE(entries.size(), 2);
+        const auto noun = entries.first().toMap();
+        QCOMPARE(noun.value("partOfSpeech").toString(), QString("noun"));
+        QCOMPARE(noun.value("pronunciations").toStringList(), QStringList{"/bæŋk/"});
+        const auto senses = noun.value("senses").toList();
+        QCOMPARE(senses.size(), 2);
+        const auto example = senses.first().toMap().value("examples").toStringList();
+        QCOMPARE(example, QStringList{"The bank opens at nine."});
+        QVERIFY(Dictionary::parse("cambridge", "missing", R"({"error":"word not found"})").isEmpty());
+    }
+
+    void cambridgeMergesDuplicateDefinitionsAndKeepsExamples()
+    {
+        const auto entries = Dictionary::parse("cambridge", "dart", R"({
+            "word":"dart",
+            "definition":[
+                {"pos":"verb","text":"to move quickly or suddenly: ","example":[{"text":"He darted out."}]},
+                {"pos":"verb","text":"to look quickly"},
+                {"pos":"verb","text":"to move quickly or suddenly:","example":[{"text":"He darted out."},{"text":"She darted away."}]},
+                {"pos":"noun","text":"a quick movement"}
+            ]
+        })");
+        QCOMPARE(entries.size(), 2);
+        const auto verbs = entries.first().toMap().value("senses").toList();
+        QCOMPARE(verbs.size(), 2);
+        QCOMPARE(verbs.first().toMap().value("examples").toStringList(),
+                 QStringList({"He darted out.", "She darted away."}));
+        QCOMPARE(verbs.last().toMap().value("definition").toString(), QString("to look quickly"));
+    }
+
+    void cambridgeRejectsDefinitionsForAnotherHeadword()
+    {
+        const QByteArray top = R"({"word":"top","definition":[{"pos":"noun","text":"The highest part"}]})";
+        QVERIFY(Dictionary::parse("cambridge", "off the hour", top).isEmpty());
+        QVERIFY(!Dictionary::parse("cambridge", "TOP", top).isEmpty());
+
+        const QByteArray phrase = R"({"word":"on-the-hour","definition":[{"pos":"phrase","text":"At the start of each hour"}]})";
+        QVERIFY(!Dictionary::parse("cambridge", "On the hour", phrase).isEmpty());
     }
 
     void urlsEncodeTheWord()
@@ -147,7 +206,22 @@ private slots:
         QCOMPARE(backend.source(), QString("wiktionary"));
         QCOMPARE(backend.sourceName(), QString("Wiktionary"));
         QCOMPARE(backend.status(), QString("idle"));
-        QCOMPARE(backend.sources().size(), 3);
+        QCOMPARE(backend.sources().size(), 4);
+    }
+
+    void wordbookSortOrderSurvivesRestart()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        QCOMPARE(backend.wordbookSortOrder(), 0);
+        backend.setWordbookSortOrder(3);
+        backend.setWordbookSortOrder(-1);
+        QCOMPARE(backend.wordbookSortOrder(), 3);
+
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.wordbookSortOrder(), 3);
+        reopened.setWordbookSortOrder(1);
+        QCOMPARE(Backend(dir.path()).wordbookSortOrder(), 1);
     }
 
     void backendRemembersTheSource()
@@ -181,6 +255,204 @@ private slots:
         QVERIFY(reopened.history().isEmpty());
     }
 
+    void notebookKeepsEncounterDateForLegacyEntriesAndExportsIt()
+    {
+        QTemporaryDir dir;
+        QFile legacy(dir.filePath("notebook.json"));
+        QVERIFY(legacy.open(QIODevice::WriteOnly));
+        const QByteArray entry = R"([{"word":"willow","updated":"2025-01-01T12:00:00.000Z"}])";
+        QCOMPARE(legacy.write(entry), entry.size());
+        legacy.close();
+
+        Backend backend(dir.path());
+        QVERIFY(backend.renameNotebookWord("willow", "Willow"));
+        QVERIFY(backend.saveSentence("Willow", "noun", "A tree", "A willow shaded the path."));
+        QVERIFY(backend.saveSentence("amble", "verb", "Walk slowly", "We ambled home."));
+
+        Backend reopened(dir.path());
+        const auto first = reopened.notebook().at(0).toMap();
+        QCOMPARE(first.value("created"), first.value("updated"));
+        auto legacyEntry = reopened.notebook().at(1).toMap();
+        QCOMPARE(legacyEntry.value("created").toString(), QString("2025-01-01T12:00:00.000Z"));
+        QVERIFY(legacyEntry.value("created") != legacyEntry.value("updated"));
+
+        legacyEntry["rarity"] = "Rare";
+        const QVariantList entries{first, legacyEntry};
+        QFile exported(dir.filePath("export.json"));
+        QVERIFY(reopened.exportNotebook(QUrl::fromLocalFile(exported.fileName()), entries));
+        QVERIFY(exported.open(QIODevice::ReadOnly));
+        QCOMPARE(QJsonDocument::fromJson(exported.readAll()), QJsonDocument::fromVariant(entries));
+        exported.close();
+
+        QTemporaryDir restoredDir;
+        Backend restored(restoredDir.path());
+        const auto backup = QUrl::fromLocalFile(exported.fileName());
+        QVERIFY(restored.importNotebook(backup));
+        QCOMPARE(QJsonDocument::fromVariant(restored.notebook()), QJsonDocument::fromVariant(entries));
+        QVERIFY(restored.saveSentence("willow", "noun", "A tree", "The willow grew."));
+        QVERIFY(restored.importNotebook(backup));
+        const auto willow = restored.notebook().constFirst().toMap();
+        QCOMPARE(willow.value("senses").toList().constFirst().toMap().value("sentences").toStringList(),
+                 QStringList({"A willow shaded the path.", "The willow grew."}));
+        QCOMPARE(restored.notebook().size(), 2);
+    }
+
+    void notebookUsesDownloadedFrequencyAcrossRestarts()
+    {
+        QTemporaryDir dir;
+        {
+            Backend backend(dir.path());
+            QVERIFY(backend.saveSentence("willow", "noun", "A tree", "A willow shaded the path."));
+            QSettings downloaded(dir.filePath("notebook-frequency.ini"), QSettings::IniFormat);
+            const QString group = QStringLiteral("en-2022-%1/").arg(backend.frequencyYear());
+            downloaded.setValue(group + "willow", 0.000004);
+            downloaded.setValue(group + "unattested", 0.0);
+        }
+
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.wordFrequency("Willow"), 0.000004);
+        QVERIFY(!reopened.requestWordFrequency("Willow"));
+        QVERIFY(!reopened.requestWordFrequency("unattested"));
+    }
+
+    void githubSyncRestoresRemoteEditsAndProtectsConflicts()
+    {
+        QTemporaryDir cloud;
+        QTemporaryDir firstDir;
+        QTemporaryDir secondDir;
+        QVERIFY(cloud.isValid() && firstDir.isValid() && secondDir.isValid());
+        QFile gh(cloud.filePath("gh"));
+        QVERIFY(gh.open(QIODevice::WriteOnly));
+        QFile fixture(QFINDTESTDATA("fake-gh.sh"));
+        QVERIFY(fixture.open(QIODevice::ReadOnly));
+        const QByteArray script = fixture.readAll();
+        QCOMPARE(gh.write(script), script.size());
+        QVERIFY(gh.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+        gh.close();
+        const auto originalPath = qgetenv("PATH");
+        const auto restorePath = qScopeGuard([&] { qputenv("PATH", originalPath); });
+        QVERIFY(qputenv("PATH", QFile::encodeName(cloud.path()) + ':' + originalPath));
+
+        const QString synced = "Notebook synced with GitHub.";
+        Backend first(firstDir.path());
+        QVERIFY(first.saveSentence("willow", "noun", "A tree", "The willow grew."));
+        QVERIFY(first.saveSentence("birch", "noun", "A tree", "The birch grew."));
+        first.syncWithGitHub();
+        QTRY_COMPARE(first.githubLoginCode(), QString("TEST-1234"));
+        QVERIFY(first.githubLoginActive());
+        QCOMPARE(first.githubLoginUrl(), QString("https://github.com/login/device"));
+        first.cancelGitHubSignIn();
+        QTRY_VERIFY(!first.githubSyncBusy());
+        QVERIFY(first.githubLoginCode().isEmpty());
+
+        QFile clipboardMode(cloud.filePath("clipboard-mode"));
+        QVERIFY(clipboardMode.open(QIODevice::WriteOnly));
+        clipboardMode.close();
+        first.syncWithGitHub();
+        QTRY_COMPARE(first.githubLoginCode(), QString("TEST-5678"));
+        QCOMPARE(first.githubLoginUrl(), QString("https://github.com/login/device"));
+        QFile approval(cloud.filePath("approved"));
+        QVERIFY(approval.open(QIODevice::WriteOnly));
+        approval.close();
+        QTRY_COMPARE(first.githubSyncStatus(), synced);
+
+        Backend second(secondDir.path());
+        second.syncWithGitHub();
+        QTRY_COMPARE(second.githubSyncStatus(), synced);
+        QCOMPARE(second.notebook().size(), 2);
+
+        QVERIFY(first.saveSentence("willow", "noun", "A tree", "Local willow."));
+        QVERIFY(first.saveSentence("birch", "noun", "A tree", "Local birch."));
+        QVERIFY(second.deleteNotebookWord("willow"));
+        QVERIFY(second.deleteNotebookWord("birch"));
+        first.syncWithGitHub();
+        QTRY_COMPARE(first.githubSyncStatus(), synced);
+
+        second.syncWithGitHub();
+        QTRY_COMPARE(second.githubSyncConflict(), QString("birch"));
+        QVERIFY(second.notebook().isEmpty());
+        second.resolveGitHubConflict(false);
+        QTRY_COMPARE(second.githubSyncConflict(), QString("willow"));
+        second.resolveGitHubConflict(true);
+        QTRY_COMPARE(second.githubSyncStatus(), synced);
+        QCOMPARE(second.notebook().size(), 1);
+        QCOMPARE(second.notebook().first().toMap().value("word").toString(), QString("birch"));
+
+        Backend reopened(firstDir.path());
+        QTRY_COMPARE(reopened.githubSyncStatus(), synced);
+        QCOMPARE(reopened.notebook(), second.notebook());
+        reopened.disconnectGitHub();
+        QVERIFY(!reopened.githubSyncEnabled());
+        Backend disconnected(firstDir.path());
+        QVERIFY(!disconnected.githubSyncEnabled());
+        QCOMPARE(disconnected.notebook(), second.notebook());
+
+        QFile repo(cloud.filePath("repository"));
+        QVERIFY(repo.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        QVERIFY(repo.write(R"({"full_name":"tester/lexicon-notebook","node_id":"repo","private":false})") > 0);
+        repo.close();
+        disconnected.syncWithGitHub();
+        QTRY_COMPARE(disconnected.githubSyncStatus(),
+                     QString("Sync needs the original private repository tester/lexicon-notebook."));
+        QCOMPARE(disconnected.notebook(), second.notebook());
+    }
+
+    void notebookMergesSavesFromTwoWindows()
+    {
+        QTemporaryDir dir;
+        Backend first(dir.path());
+        Backend second(dir.path());
+        QVERIFY(first.saveSentence("willow", "", "A tree", "A willow shaded the path."));
+        QVERIFY(second.saveSentence("amble", "", "Walk slowly", "We ambled home."));
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.notebook().size(), 2);
+    }
+
+    void notebookRenamesAndDeletesWordsAcrossWindows()
+    {
+        QTemporaryDir dir;
+        Backend first(dir.path());
+        QVERIFY(first.saveSentence("bank", "noun", "A river edge", "We sat on the bank."));
+        Backend second(dir.path());
+        QVERIFY(first.saveSentence("bank", "noun", "A financial institution", "The bank was closed."));
+        const Backend saved(dir.path());
+        const auto senses = saved.notebook().constFirst().toMap().value("senses");
+        QVERIFY(first.saveSentence("willow", "", "A tree", "A willow shaded the path."));
+
+        QVERIFY(!second.renameNotebookWord("bank", " WILLOW "));
+        QVERIFY(!second.renameNotebookWord("bank", "   "));
+        QVERIFY(second.renameNotebookWord("bank", "Bank"));
+        QCOMPARE(second.notebook().constFirst().toMap().value("word").toString(), QString("Bank"));
+        QVERIFY(second.renameNotebookWord("Bank", " River   bank "));
+
+        Backend renamed(dir.path());
+        QCOMPARE(renamed.notebook().size(), 2);
+        const auto entry = renamed.notebook().constFirst().toMap();
+        QCOMPARE(entry.value("word").toString(), QString("River bank"));
+        QCOMPARE(entry.value("senses"), senses);
+
+        QVERIFY(second.deleteNotebookWord("RIVER BANK"));
+        QCOMPARE(second.notebook().size(), 1);
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.notebook().size(), 1);
+        QCOMPARE(reopened.notebook().constFirst().toMap().value("word").toString(), QString("willow"));
+    }
+
+    void builtInPhraseOpensAsADefinition()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        backend.search("Of  the hour", "wiktionary");
+
+        QCOMPARE(backend.status(), QString("found"));
+        QCOMPARE(backend.entries().size(), 1);
+        const auto entry = backend.entries().first().toMap();
+        QCOMPARE(entry.value("partOfSpeech").toString(), QString("phrase"));
+        const auto senses = entry.value("senses").toList();
+        QCOMPARE(senses.size(), 1);
+        QVERIFY(!senses.first().toMap().value("definition").toString().isEmpty());
+    }
+
     void emptySearchResetsTheResult()
     {
         QTemporaryDir dir;
@@ -188,6 +460,288 @@ private slots:
         backend.search("   ");
         QCOMPARE(backend.status(), QString("idle"));
         QVERIFY(backend.entries().isEmpty());
+    }
+
+    void notebookKeepsSentencesByMeaningAcrossRestarts()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        QVERIFY(backend.saveSentence("bank", "noun", "A river edge", "We sat on the bank."));
+        QVERIFY(backend.saveSentence("Bank", "noun", "A financial institution", "The bank was closed."));
+        QVERIFY(backend.saveSentence("willow", "", "A kind of tree", "A willow shaded the path."));
+        QCOMPARE(backend.notebook().first().toMap().value("word").toString(), QString("willow"));
+
+        Backend reopened(dir.path());
+        QVERIFY(reopened.saveSentence("bank", "noun", "A river edge", "The bank was muddy."));
+        QVERIFY(reopened.saveSentence("bank", "noun", "A river edge", "The bank was muddy."));
+        QCOMPARE(reopened.notebook().size(), 2);
+        const auto bank = reopened.notebook().first().toMap();
+        QCOMPARE(bank.value("word").toString(), QString("bank"));
+        const auto senses = bank.value("senses").toList();
+        QCOMPARE(senses.size(), 2);
+        QCOMPARE(senses.at(0).toMap().value("sentences").toStringList(),
+                 QStringList({"We sat on the bank.", "The bank was muddy."}));
+        QCOMPARE(senses.at(1).toMap().value("sentences").toStringList(),
+                 QStringList({"The bank was closed."}));
+        QVERIFY(reopened.history().isEmpty());
+    }
+
+    void revisedSentenceKeepsItsPositionAndDictionary()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        const QString definition = "Inactive but able to become active.";
+        QVERIFY(backend.saveSentence("dormant", "adjective", definition,
+                                     "It was dormant.", "cambridge"));
+        QVERIFY(backend.saveSentence("dormant", "adjective", definition, "It stayed dormant."));
+        const auto created = backend.notebook().first().toMap().value("created");
+
+        Backend second(dir.path());
+        QVERIFY(second.reviseSentence("Dormant", "adjective", definition,
+                                       "It was dormant.", "  The volcano was dormant.  "));
+        QVERIFY(!backend.reviseSentence("dormant", "adjective", definition,
+                                        "It was dormant.", "A stale edit."));
+        QVERIFY(!backend.reviseSentence("dormant", "adjective", definition,
+                                        "It stayed dormant.", "The volcano was dormant."));
+
+        Backend reopened(dir.path());
+        const auto entry = reopened.notebook().first().toMap();
+        const auto sense = entry.value("senses").toList().first().toMap();
+        QCOMPARE(entry.value("created"), created);
+        QCOMPARE(sense.value("sentences").toStringList(),
+                 QStringList({"The volcano was dormant.", "It stayed dormant."}));
+        reopened.search("  DORMANT ");
+        QCOMPARE(reopened.source(), QString("cambridge"));
+        reopened.search("dormant", "wiktionary");
+        QCOMPARE(reopened.source(), QString("wiktionary"));
+    }
+
+    void deletingSentencesKeepsTheSavedMeaning()
+    {
+        QTemporaryDir dir;
+        Backend first(dir.path());
+        QVERIFY(first.saveSentence("bank", "noun", "A river edge", "We sat on the bank.", "cambridge"));
+        Backend second(dir.path());
+        QVERIFY(first.saveSentence("bank", "noun", "A river edge", "The bank was muddy."));
+        QVERIFY(second.deleteSentence("Bank", "noun", "A river edge", "We sat on the bank."));
+        auto entry = second.notebook().first().toMap();
+        auto sense = entry.value("senses").toList().first().toMap();
+        QCOMPARE(sense.value("sentences").toStringList(), QStringList({"The bank was muddy."}));
+        QVERIFY(!first.reviseSentence("bank", "noun", "A river edge", "The bank was muddy.", " "));
+        QVERIFY(second.deleteSentence("bank", "noun", "A river edge", "The bank was muddy."));
+
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.notebook().size(), 1);
+        entry = reopened.notebook().first().toMap();
+        QCOMPARE(entry.value("source").toString(), QString("cambridge"));
+        sense = entry.value("senses").toList().first().toMap();
+        QCOMPARE(sense.value("definition").toString(), QString("A river edge"));
+        QVERIFY(sense.value("sentences").toStringList().isEmpty());
+    }
+
+    void writingRefinementSendsOnlyDraftAndHeadwords()
+    {
+        QTemporaryDir dir;
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        const QString endpoint = QStringLiteral("http://127.0.0.1:%1/v1/chat/completions").arg(server.serverPort());
+        const QString draft = "It were cold.\n\nWe stayed inside.";
+        const QString refined = "It was gelid.\n\nWe stayed inside.";
+        const QString notes = "Changed ‘were’ to ‘was’ to agree with ‘it’.";
+        Backend backend(dir.path());
+        QVERIFY(backend.saveSentence("gelid", "adjective", "Very cold", "A private saved sentence."));
+        backend.saveWritingDraft(draft);
+        backend.saveWritingProvider(endpoint, "fixture-model");
+
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.writingDraft(), draft);
+        QCOMPARE(reopened.writingProvider().value("endpoint").toString(), endpoint);
+        QCOMPARE(reopened.writingProvider().value("model").toString(), QString("fixture-model"));
+
+        QSignalSpy finished(&backend, &Backend::writingRefined);
+        backend.refineWriting(draft, endpoint, "fixture-model", "test-key",
+                              {{"topic", "Should schools close on snow days?"}, {"question", "What is your argument?"}});
+        QVERIFY(backend.refiningWriting());
+
+        QTRY_VERIFY(server.hasPendingConnections());
+        auto *socket = server.nextPendingConnection();
+        QByteArray request;
+        const auto readRequest = [&] {
+            request += socket->readAll();
+            const auto separator = request.indexOf("\r\n\r\n");
+            return separator >= 0 && QJsonDocument::fromJson(request.mid(separator + 4)).isObject();
+        };
+        QTRY_VERIFY(readRequest());
+        QVERIFY(request.startsWith("POST /v1/chat/completions "));
+        QVERIFY(request.toLower().contains("authorization: bearer test-key"));
+        QVERIFY(!request.contains("A private saved sentence."));
+
+        const auto body = QJsonDocument::fromJson(request.mid(request.indexOf("\r\n\r\n") + 4)).object();
+        QCOMPARE(body.value("model").toString(), QString("fixture-model"));
+        const auto userMessage = body.value("messages").toArray().at(1).toObject();
+        const auto input = QJsonDocument::fromJson(userMessage.value("content").toString().toUtf8()).object();
+        QCOMPARE(input.value("draft").toString(), draft);
+        QCOMPARE(input.value("wordbook").toArray(), QJsonArray{"gelid"});
+        QCOMPARE(input.value("exercise").toObject().value("question").toString(), QString("What is your argument?"));
+
+        const auto refinement = QJsonDocument(QJsonObject{{"revision", refined}, {"notes", notes}});
+        const QString content = QString::fromUtf8(refinement.toJson(QJsonDocument::Compact));
+        const QByteArray response = QJsonDocument(QJsonObject{
+            {"choices", QJsonArray{QJsonObject{{"message", QJsonObject{{"content", content}}}}}}
+        }).toJson(QJsonDocument::Compact);
+        socket->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "
+                      + QByteArray::number(response.size()) + "\r\n\r\n" + response);
+        QTRY_COMPARE(finished.size(), 1);
+        QCOMPARE(finished.first(), QVariantList({draft, refined, notes, QString{}}));
+        QVERIFY(!backend.refiningWriting());
+        QCOMPARE(backend.writingDraft(), draft);
+    }
+
+    void writingExercisesSaveTitledDraftsAndReviewTheWholeEssay()
+    {
+        QTemporaryDir dir;
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        const QString endpoint = QStringLiteral("http://127.0.0.1:%1/v1/chat/completions").arg(server.serverPort());
+        const auto respond = [](QTcpSocket *socket, const QJsonObject &result) {
+            const QString content = QString::fromUtf8(QJsonDocument(result).toJson(QJsonDocument::Compact));
+            const QByteArray response = QJsonDocument(QJsonObject{
+                {"choices", QJsonArray{QJsonObject{{"message", QJsonObject{{"content", content}}}}}}
+            }).toJson(QJsonDocument::Compact);
+            socket->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: "
+                          + QByteArray::number(response.size()) + "\r\n\r\n" + response);
+            socket->disconnectFromHost();
+        };
+
+        Backend backend(dir.path());
+        backend.saveWritingDraft("A separate private free-writing draft.");
+        QSignalSpy generated(&backend, &Backend::writingExerciseGenerated);
+        backend.generateWritingExercise(endpoint, "fixture-model", {});
+        QTRY_VERIFY(server.hasPendingConnections());
+        auto *socket = server.nextPendingConnection();
+        QByteArray request;
+        const auto readRequest = [&] {
+            request += socket->readAll();
+            const auto separator = request.indexOf("\r\n\r\n");
+            return separator >= 0 && QJsonDocument::fromJson(request.mid(separator + 4)).isObject();
+        };
+        QTRY_VERIFY(readRequest());
+        QVERIFY(!request.contains("A separate private free-writing draft."));
+        QVERIFY(request.contains("recent_topics"));
+
+        const QString topic = "Should cities make public transit free?";
+        respond(socket, {{"topic", topic}});
+        QTRY_COMPARE(generated.size(), 1);
+        QCOMPARE(generated.first().at(1).toString(), QString{});
+        const auto exercise = generated.first().at(0).toMap();
+        QCOMPARE(exercise.value("topic").toString(), topic);
+        const QString id = exercise.value("id").toString();
+        backend.saveExerciseSection(id, "introduction", "Free transit would widen access.");
+        const QString title = backend.saveWritingExerciseDraft(id);
+        QCOMPARE(title, QString("Exercise: ") + topic);
+
+        QSignalSpy reviewed(&backend, &Backend::writingExerciseReviewed);
+        backend.submitWritingExercise(id, endpoint, "fixture-model", {});
+        QCOMPARE(reviewed.size(), 1);
+        QVERIFY(!reviewed.takeFirst().at(2).toString().isEmpty());
+        QVERIFY(!backend.refiningWriting());
+
+        backend.saveExerciseSection(id, "argument", "It would reduce transport costs.");
+        backend.saveExerciseSection(id, "perspective", "The policy might also reduce congestion.");
+        backend.saveExerciseSection(id, "conclusion", "The policy would benefit commuters.");
+        backend.submitWritingExercise(id, endpoint, "fixture-model", {});
+        QTRY_VERIFY(server.hasPendingConnections());
+        socket = server.nextPendingConnection();
+        request.clear();
+        QTRY_VERIFY(readRequest());
+        QVERIFY(!request.contains("A separate private free-writing draft."));
+        const auto body = QJsonDocument::fromJson(request.mid(request.indexOf("\r\n\r\n") + 4)).object();
+        const auto userMessage = body.value("messages").toArray().at(1).toObject();
+        const auto input = QJsonDocument::fromJson(userMessage.value("content").toString().toUtf8()).object();
+        QCOMPARE(input.value("topic").toString(), topic);
+        const auto sections = input.value("sections").toObject();
+        QCOMPARE(sections.value("introduction").toString(), QString("Free transit would widen access."));
+        QCOMPARE(sections.value("argument").toString(), QString("It would reduce transport costs."));
+        QCOMPARE(sections.value("perspective").toString(), QString("The policy might also reduce congestion."));
+        QCOMPARE(sections.value("counterargument").toString(), QString{});
+        QCOMPARE(sections.value("conclusion").toString(), QString("The policy would benefit commuters."));
+
+        respond(socket, {{"overview", "A clear position."}, {"improvements", "Add evidence about congestion."}});
+        QTRY_COMPARE(reviewed.size(), 1);
+        QCOMPARE(reviewed.first().at(2).toString(), QString{});
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.writingExercises().size(), 1);
+        const auto saved = reopened.writingExercises().first().toMap();
+        QCOMPARE(saved.value("title").toString(), title);
+        const auto review = saved.value("review").toMap();
+        QVERIFY(review.value("submitted").toBool());
+        QCOMPARE(review.value("overview").toString(), QString("A clear position."));
+        QCOMPARE(review.value("improvements").toString(), QString("Add evidence about congestion."));
+        reopened.saveExerciseSection(id, "conclusion", "A revised conclusion.");
+        const auto earlierReview = reopened.writingExercises().first().toMap().value("review").toMap();
+        QVERIFY(!earlierReview.value("submitted").toBool());
+        QCOMPARE(earlierReview.value("overview"), review.value("overview"));
+    }
+
+    void automaticWordFormsOnlyQueueUncachedHeadwords()
+    {
+        QTemporaryDir dir;
+        QSettings links(dir.filePath("notebook-links.ini"), QSettings::IniFormat);
+        links.setValue("forms/coagulate", QStringList{"coagulating"});
+        links.sync();
+
+        QTcpServer proxy;
+        QVERIFY(proxy.listen(QHostAddress::LocalHost));
+        Backend backend(dir.path());
+        auto *network = backend.findChild<QNetworkAccessManager *>();
+        QVERIFY(network);
+        network->setProxy(QNetworkProxy(QNetworkProxy::HttpProxy, "127.0.0.1", proxy.serverPort()));
+        QSignalSpy scanning(&backend, &Backend::scanningWordFormsChanged);
+        backend.enableAutomaticWordForms();
+        QVERIFY(backend.saveSentence("coagulate", "verb", "To thicken", "The liquid was coagulating."));
+        QCOMPARE(scanning.size(), 0);
+        QCOMPARE(backend.savedWordForms("coagulate"), QStringList{"coagulating"});
+
+        QVERIFY(backend.saveSentence("stir", "verb", "To mix", "She stirred it."));
+        QCOMPARE(scanning.size(), 1);
+        QCOMPARE(network->findChildren<QNetworkReply *>().size(), 1);
+        QVERIFY(backend.saveSentence("stir", "verb", "To mix", "He stirred it."));
+        QCOMPARE(network->findChildren<QNetworkReply *>().size(), 1);
+        QVERIFY(backend.saveSentence("whisk", "verb", "To beat", "He whisked the eggs."));
+        network->findChild<QNetworkReply *>()->abort();
+        QTRY_VERIFY(network->findChild<QNetworkReply *>()
+                    && network->findChild<QNetworkReply *>()->url().path().endsWith("/whisk"));
+        network->findChild<QNetworkReply *>()->abort();
+        QTRY_COMPARE(scanning.size(), 2);
+    }
+
+    void suggestionsReplaceAnInFlightRequest()
+    {
+        QTcpServer proxy;
+        QVERIFY(proxy.listen(QHostAddress::LocalHost));
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        auto *network = backend.findChild<QNetworkAccessManager *>();
+        QVERIFY(network);
+        network->setProxy(QNetworkProxy(QNetworkProxy::HttpProxy, "127.0.0.1", proxy.serverPort()));
+
+        backend.updateSuggestions("ap");
+        QTRY_VERIFY(proxy.hasPendingConnections());
+        auto *firstReply = network->findChild<QNetworkReply *>();
+        QVERIFY(firstReply);
+        QVERIFY(firstReply->isRunning());
+        const QPointer<QNetworkReply> original = firstReply;
+        QSignalSpy finished(firstReply, &QNetworkReply::finished);
+
+        backend.updateSuggestions("app");
+        QTRY_COMPARE(finished.size(), 1);
+        QTRY_VERIFY(original.isNull());
+        auto *replacement = network->findChild<QNetworkReply *>();
+        QVERIFY(replacement);
+        QVERIFY(replacement->isRunning());
+        const QPointer<QNetworkReply> pending = replacement;
+        backend.clearSuggestions();
+        QTRY_VERIFY(pending.isNull());
     }
 
     void themeFallsBack()

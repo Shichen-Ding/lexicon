@@ -10,6 +10,7 @@
 // switch. Constructed with a directory and a fake hyprctl in tests.
 class Theme : public QObject {
     Q_OBJECT
+    Q_PROPERTY(QString accentOverride READ accentOverride WRITE setAccentOverride NOTIFY changed)
     Q_PROPERTY(QString accent READ accent NOTIFY changed)
     Q_PROPERTY(QString accentForeground READ accentForeground NOTIFY changed)
     Q_PROPERTY(int radius READ radius NOTIFY changed)
@@ -19,7 +20,9 @@ public:
                    const QString &hyprctl = {});
     ~Theme() override;
 
-    QString accent() const { return m_accent; }
+    QString accent() const { return m_accentOverride.isEmpty() ? m_accent : m_accentOverride; }
+    QString accentOverride() const { return m_accentOverride; }
+    void setAccentOverride(const QString &color);
     QString accentForeground() const;
     int radius() const { return m_radius; }
 
@@ -34,6 +37,7 @@ private:
 
     QString m_directory;
     QString m_accent = "#FFD60A";
+    QString m_accentOverride;
     QFileSystemWatcher m_watcher;
     QTimer m_debounce;
     QString m_hyprctl;

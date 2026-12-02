@@ -1,0 +1,1123 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Controls.Material
+import QtQuick.Dialogs
+import QtQuick.Layouts
+import "Frequency.js" as Frequency
+import "Typography.js" as Typography
+
+Column {
+    id: notebook
+    property string selectedWord: ""
+    readonly property bool compact: width < 490
+    readonly property int listWordSize: Typography.sectionLabelSize
+    readonly property color deleteColor: "#ff777e"
+    signal lookupRequested(string word)
+    signal cardRequested(real position)
+
+    readonly property bool settingsOpen: settingsDialog.visible
+
+    function releaseToolbarFocusAt(item, position) {
+        if (notebookSearch.activeFocus && !notebookSearch.contains(notebookSearch.mapFromItem(item, position)))
+            notebookSearch.focus = false
+        if (order.activeFocus && !order.contains(order.mapFromItem(item, position)))
+            order.focus = false
+    }
+
+    function openWord(word) {
+        if (!matchingEntries.some(entry => entry.word === word))
+            notebookSearch.clear()
+        selectedWord = word
+        Qt.callLater(() => notebook.cardRequested(entryContent.mapToItem(notebook.parent, 0, 0).y))
+    }
+
+    function openSettings(section) {
+        if (section !== undefined)
+            settingsDialog.section = section
+        backend.clearSuggestions()
+        settingsDialog.open()
+    }
+
+    readonly property bool sortByRarity: order.currentIndex === 3
+    readonly property int rarityNameInset: 24
+    readonly property int rarityHeadingHeight: 28
+    readonly property int raritySectionGap: 16
+    readonly property int raritySectionCount: sortByRarity ? words.filter(item => item.sectionStart).length : 0
+    property var foldedRarity: ({})
+    readonly property var listRows: sortByRarity
+        ? words.filter(row => row.sectionStart || !foldedRarity[row.tier]) : words
+    readonly property int visibleWordCount: sortByRarity
+        ? listRows.filter(row => !foldedRarity[row.tier]).length : listRows.length
+
+    function toggleRarity(tier) {
+        const updated = Object.assign({}, foldedRarity)
+        updated[tier] = !updated[tier]
+        foldedRarity = updated
+    }
+
+    property int frequencyRevision: 0
+    property var pendingWords: []
+    property string pendingWord: ""
+    property string transferStatus: ""
+
+    readonly property var savedEntries: Array.from(backend.notebook)
+    readonly property var savedWords: savedEntries.map(entry => entry.word).sort()
+    property int wordFormsRevision: 0
+    property int wordFormsFailures: 0
+
+    readonly property var linkTargets: {
+        wordFormsRevision
+        const exact = new Map(savedWords.map(word => [word.toLowerCase(), word]))
+        const forms = new Map()
+        for (const word of savedWords) {
+            for (const form of backend.savedWordForms(word)) {
+                const key = form.toLowerCase()
+                if (!key || exact.has(key))
+                    continue
+                if (!forms.has(key))
+                    forms.set(key, word)
+                else if (forms.get(key) !== word)
+                    forms.set(key, null)
+            }
+        }
+        for (const [form, word] of forms) {
+            if (word)
+                exact.set(form, word)
+        }
+        return exact
+    }
+    readonly property string linkSignature: Qt.md5(JSON.stringify(Array.from(linkTargets)))
+
+    readonly property var wordsBySentence: {
+        const index = new Map()
+        for (const entry of savedEntries) {
+            for (const sense of entry.senses || []) {
+                for (const sentence of sense.sentences || []) {
+                    if (!index.has(sentence))
+                        index.set(sentence, new Set())
+                    index.get(sentence).add(entry.word)
+                }
+            }
+        }
+        return index
+    }
+
+    readonly property string query: notebookSearch.text.trim()
+    readonly property var searchPattern: query.length
+        ? new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") : null
+
+    function matchingText(entry) {
+        if (!searchPattern)
+            return ""
+        const senses = entry.senses || []
+        const definition = senses.find(sense => searchPattern.test(sense.definition))
+        if (definition)
+            return definition.definition
+        for (const sense of senses) {
+            const sentence = (sense.sentences || []).find(text => searchPattern.test(text))
+            if (sentence)
+                return sentence
+        }
+        return ""
+    }
+
+    function highlightedText(text) {
+        const escape = value => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\r?\n/g, "<br>")
+        if (!searchPattern)
+            return escape(text)
+
+        const matches = new RegExp(searchPattern.source, "gi")
+        let result = ""
+        let offset = 0
+        let match
+        while ((match = matches.exec(text)) !== null) {
+            result += escape(text.slice(offset, match.index))
+            result += '<b><font color="#ffd37b">' + escape(match[0]) + '</font></b>'
+            offset = matches.lastIndex
+        }
+        return result + escape(text.slice(offset))
+    }
+
+    function searchPreview(word) {
+        const entry = matchingEntries.find(item => item.word === word)
+        const text = entry && matchingText(entry)
+        if (!text)
+            return ""
+        const start = Math.max(0, text.search(searchPattern) - 12)
+        return (start ? "…" : "") + highlightedText(text.slice(start))
+    }
+
+    readonly property var matchingEntries: searchPattern
+        ? savedEntries.filter(entry => searchPattern.test(entry.word) || matchingText(entry))
+        : savedEntries
+    readonly property bool sideBySide: !compact
+    readonly property int wordListGap: 18
+    readonly property real wordListWidth: Math.min(170, width * 0.32)
+
+    readonly property var words: {
+        const entries = matchingEntries.slice()
+        if (order.currentIndex === 1)
+            entries.sort((a, b) => (b.created || "").localeCompare(a.created || ""))
+
+        if (order.currentIndex === 2)
+            entries.sort((a, b) => a.word.toLocaleLowerCase().localeCompare(b.word.toLocaleLowerCase()))
+
+        if (sortByRarity) {
+            frequencyRevision
+            const tierCounts = []
+            const ranked = entries.map(entry => {
+                const share = backend.wordFrequency(entry.word)
+                const tier = Frequency.tier(entry.word, share)
+                tierCounts[tier] = (tierCounts[tier] || 0) + 1
+                return { word: entry.word, share: share, tier: tier }
+            })
+            ranked.sort((a, b) => a.tier - b.tier || a.share - b.share
+                || a.word.toLowerCase().localeCompare(b.word.toLowerCase()))
+            return ranked.map((item, i) => ({
+                word: item.word,
+                tier: item.tier,
+                tierCount: tierCounts[item.tier],
+                sectionStart: i === 0 || ranked[i - 1].tier !== item.tier
+            }))
+        }
+
+        return entries
+    }
+
+    readonly property var entry: matchingEntries.find(item =>
+        item.word.toLowerCase() === selectedWord.toLowerCase())
+        || matchingEntries.find(item => query && item.word.toLowerCase() === query.toLowerCase())
+        || (query && words.length ? matchingEntries.find(item => item.word === words[0].word)
+                                  : matchingEntries[0])
+        || null
+
+    function queueFrequencies() {
+        pendingWords = savedEntries.map(item => item.word)
+        if (!pendingWord.length && pendingWords.length)
+            rarityLookup.restart()
+    }
+
+    Component.onCompleted: queueFrequencies()
+    onVisibleChanged: {
+        if (visible)
+            queueFrequencies()
+    }
+    onSavedEntriesChanged: queueFrequencies()
+
+    function dateLabel(timestamp, format) {
+        if (!timestamp)
+            return ""
+        const date = new Date(timestamp)
+        return isNaN(date.getTime()) ? "" : format.arg(date.toLocaleDateString(Qt.locale(), Locale.ShortFormat))
+    }
+
+    Connections {
+        target: backend
+        function onWordFormsScanFinished(failures) {
+            notebook.wordFormsRevision++
+            notebook.wordFormsFailures = failures
+        }
+
+        function onWordFrequencyChanged(word) {
+            if (notebook.sortByRarity)
+                notebook.frequencyRevision++
+            if (word === notebook.pendingWord) {
+                notebook.pendingWord = ""
+                if (notebook.pendingWords.length)
+                    rarityLookup.restart()
+            }
+        }
+    }
+
+    Timer {
+        id: rarityLookup
+        interval: 350
+        onTriggered: {
+            while (notebook.pendingWords.length) {
+                const word = notebook.pendingWords[0]
+                notebook.pendingWords = notebook.pendingWords.slice(1)
+                if (backend.requestWordFrequency(word)) {
+                    notebook.pendingWord = word.trim().replace(/\s+/g, " ").toLowerCase()
+                    return
+                }
+            }
+        }
+    }
+
+    spacing: 14
+
+    Column {
+        width: notebook.width
+        spacing: 6
+
+        PageHeading {
+            width: parent.width
+            page: "wordbook"
+            title: qsTr("Wordbook - List")
+        }
+
+        Flow {
+            width: notebook.width
+            spacing: 8
+            visible: notebook.entry !== null && (backend.scanningWordForms || notebook.wordFormsFailures > 0)
+
+            Label {
+                text: backend.scanningWordForms
+                    ? qsTr("Finding word forms…")
+                    : qsTr("Could not check %n word(s).", "", notebook.wordFormsFailures)
+                width: Math.min(implicitWidth, notebook.width)
+                wrapMode: Text.Wrap
+            }
+
+            Button {
+                ClickCursor {}
+                text: qsTr("Retry word forms")
+                visible: !backend.scanningWordForms
+                onClicked: backend.retryWordForms()
+            }
+        }
+
+        RowLayout {
+            width: notebook.width
+            spacing: 8
+
+            TextField {
+                id: notebookSearch
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.preferredWidth: notebook.width * 0.44 * 5 / 6
+                Layout.maximumWidth: Layout.preferredWidth
+                Layout.preferredHeight: order.implicitHeight
+                font.pixelSize: notebook.listWordSize
+                topPadding: 5
+                bottomPadding: 5
+                leftPadding: searchIcon.width + 12
+                rightPadding: clearNotebookSearch.visible ? clearNotebookSearch.width + 4 : 8
+                placeholderText: qsTr("Search")
+                Accessible.name: qsTr("Search wordbook")
+                selectByMouse: true
+
+                Image {
+                    id: searchIcon
+                    anchors.left: parent.left
+                    anchors.leftMargin: 8
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 16
+                    height: 16
+                    source: "qrc:/icons/search.svg"
+                }
+
+                ToolButton {
+                    ClickCursor {}
+                    id: clearNotebookSearch
+                    anchors.right: parent.right
+                    anchors.rightMargin: 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 28
+                    height: 28
+                    visible: notebookSearch.text.length > 0
+                    focusPolicy: Qt.TabFocus
+                    display: AbstractButton.IconOnly
+                    icon.source: "qrc:/icons/clear.svg"
+                    icon.width: 14
+                    icon.height: 14
+                    Accessible.name: qsTr("Clear wordbook search")
+                    HoverTip {
+                        text: parent.Accessible.name
+                        visible: parent.hovered
+                    }
+                    onClicked: {
+                        notebookSearch.clear()
+                        notebookSearch.forceActiveFocus()
+                    }
+                }
+            }
+
+            Item {
+                Layout.fillWidth: true
+            }
+
+            Label {
+                visible: !notebook.compact
+                text: qsTr("Sort by")
+                font.pixelSize: notebook.listWordSize
+                Layout.rightMargin: 7
+            }
+
+            ComboBox {
+                ClickCursor {}
+                id: order
+                currentIndex: backend.wordbookSortOrder
+                onActivated: backend.wordbookSortOrder = currentIndex
+                visible: !notebook.compact
+                implicitWidth: Math.max(86, Math.ceil(widestLabel) + leftPadding + rightPadding)
+                implicitHeight: 36
+                padding: 6
+                readonly property int indicatorGap: 8
+                readonly property int leadingPadding: 14
+                readonly property int indicatorInset: 12
+                leftPadding: mirrored ? indicatorInset + indicator.width + indicatorGap : leadingPadding
+                rightPadding: mirrored ? leadingPadding : indicatorInset + indicator.width + indicatorGap
+                font.pixelSize: notebook.listWordSize
+                model: [qsTr("Recently"), qsTr("Date"), qsTr("A-Z"), qsTr("Rarity")]
+                Accessible.name: qsTr("Sort words")
+
+                readonly property real widestLabel: Math.max(...model.map(label => sortFont.advanceWidth(label)))
+
+                FontMetrics {
+                    id: sortFont
+                    font: order.font
+                }
+
+                indicator: Image {
+                    x: order.mirrored ? order.indicatorInset : order.width - width - order.indicatorInset
+                    y: (order.height - height) / 2
+                    width: 12
+                    height: 6
+                    source: "qrc:/icons/sort-down.svg"
+                }
+
+                contentItem: Label {
+                    text: order.displayText
+                    font: order.font
+                    horizontalAlignment: order.mirrored ? Text.AlignRight : Text.AlignLeft
+                    verticalAlignment: Text.AlignVCenter
+                }
+            }
+        }
+    }
+
+    Label {
+        width: notebook.width
+        visible: notebook.savedEntries.length === 0
+        text: qsTr("Save a sentence under a dictionary meaning to add it to your wordbook.")
+        wrapMode: Text.Wrap
+    }
+
+    Dialog {
+        id: settingsDialog
+        objectName: "settingsDialog"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(580, parent.width - 24)
+        height: Math.min(400, parent.height - 24)
+        title: qsTr("Settings")
+        modal: true
+        standardButtons: Dialog.Close
+
+        property int section: 0
+        readonly property var sections: [qsTr("Sync"), qsTr("Wordbook data"), qsTr("Shortcuts"), qsTr("Appearance")]
+        onSectionChanged: settingsPage.contentItem.contentY = 0
+
+        contentItem: RowLayout {
+            spacing: 12
+
+            ScrollView {
+                id: settingsNavigation
+                Layout.preferredWidth: settingsDialog.width < 400 ? 122 : 150
+                Layout.fillHeight: true
+                contentWidth: availableWidth
+                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+
+                Column {
+                    width: settingsNavigation.availableWidth
+
+                    Repeater {
+                        model: settingsDialog.sections
+
+                        ItemDelegate {
+                            ClickCursor {}
+                            required property int index
+                            required property string modelData
+                            width: parent.width
+                            text: modelData
+                            highlighted: index === settingsDialog.section
+                            onClicked: settingsDialog.section = index
+                        }
+                    }
+                }
+            }
+
+            ScrollView {
+                id: settingsPage
+                clip: true
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                contentWidth: availableWidth
+                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+
+                ColumnLayout {
+                    width: settingsPage.availableWidth
+                    spacing: 8
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: settingsDialog.section === 0 ? qsTr("GitHub sync") : settingsDialog.sections[settingsDialog.section]
+                        font.pixelSize: 19
+                        font.weight: Font.DemiBold
+                        wrapMode: Text.Wrap
+                    }
+
+                    ColumnLayout {
+                        visible: settingsDialog.section === 0
+                        Layout.fillWidth: true
+
+                        Button {
+                            ClickCursor {}
+                            text: backend.githubSyncEnabled ? qsTr("Sync now") : qsTr("Connect GitHub")
+                            enabled: !backend.githubSyncBusy
+                            onClicked: {
+                                if (backend.githubSyncEnabled)
+                                    backend.syncWithGitHub()
+                                else
+                                    githubConnectDialog.open()
+                            }
+                        }
+
+                        Button {
+                            ClickCursor {}
+                            text: qsTr("Disconnect")
+                            visible: backend.githubSyncEnabled
+                            enabled: !backend.githubSyncBusy
+                            onClicked: backend.disconnectGitHub()
+                        }
+
+                        Label {
+                            Layout.fillWidth: true
+                            visible: text.length > 0
+                            text: backend.githubSyncStatus
+                            wrapMode: Text.Wrap
+                        }
+
+                        Button {
+                            ClickCursor {}
+                            text: qsTr("Keep this device’s version")
+                            visible: backend.githubSyncConflict.length > 0
+                            enabled: !backend.githubSyncBusy
+                            onClicked: backend.resolveGitHubConflict(true)
+                        }
+
+                        Button {
+                            ClickCursor {}
+                            text: qsTr("Keep GitHub version")
+                            visible: backend.githubSyncConflict.length > 0
+                            enabled: !backend.githubSyncBusy
+                            onClicked: backend.resolveGitHubConflict(false)
+                        }
+                    }
+
+                    ColumnLayout {
+                        visible: settingsDialog.section === 1
+                        Layout.fillWidth: true
+
+                        Button {
+                            ClickCursor {}
+                            text: qsTr("Import wordbook")
+                            onClicked: importDialog.open()
+                        }
+
+                        Button {
+                            ClickCursor {}
+                            text: qsTr("Export wordbook")
+                            enabled: notebook.entry !== null && !notebook.pendingWords.length && !notebook.pendingWord.length
+                            onClicked: downloadDialog.open()
+                        }
+
+                        Label {
+                            Layout.fillWidth: true
+                            visible: text.length > 0
+                            text: notebook.pendingWords.length || notebook.pendingWord.length
+                                ? qsTr("Fetching word rarity…") : notebook.transferStatus
+                            wrapMode: Text.Wrap
+                        }
+                    }
+                    ShortcutSettings {
+                        Layout.fillWidth: true
+                        visible: settingsDialog.section === 2
+                    }
+
+                    ColumnLayout {
+                        visible: settingsDialog.section === 3
+                        Layout.fillWidth: true
+
+                        Label {
+                            text: qsTr("Accent color")
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+
+                            Rectangle {
+                                Layout.preferredWidth: 20
+                                Layout.preferredHeight: 20
+                                radius: 4
+                                color: theme.accent
+                                border.color: "#777781"
+                            }
+
+                            ComboBox {
+                                ClickCursor {}
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                Accessible.name: qsTr("Accent color")
+                                textRole: "label"
+                                valueRole: "color"
+                                model: [
+                                    { label: qsTr("System"), color: "" },
+                                    { label: qsTr("White"), color: "#F4F4F5" },
+                                    { label: qsTr("Amber"), color: "#FFD60A" },
+                                    { label: qsTr("Coral"), color: "#FFA28A" },
+                                    { label: qsTr("Mint"), color: "#9FE5C2" },
+                                    { label: qsTr("Sky blue"), color: "#9CCFFF" },
+                                    { label: qsTr("Lavender"), color: "#CEB4FF" }
+                                ]
+                                currentValue: backend.accentOverride
+                                onActivated: backend.accentOverride = currentValue
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: githubConnectDialog
+        objectName: "githubSignInDialog"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(420, parent.width - 24)
+        title: qsTr("Connect GitHub")
+        modal: true
+        onAccepted: backend.syncWithGitHub()
+
+        footer: DialogButtonBox {
+            Button {
+                ClickCursor {}
+                text: qsTr("Sign in with GitHub")
+                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+            }
+            standardButtons: DialogButtonBox.Cancel
+        }
+
+        Label {
+            width: parent.width
+            wrapMode: Text.Wrap
+            text: qsTr("Lexicon uses GitHub CLI to sign in and sync this wordbook to a private repository named lexicon-notebook.")
+        }
+    }
+
+    Dialog {
+        id: githubDeviceDialog
+        objectName: "githubDeviceDialog"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(420, parent.width - 24)
+        title: qsTr("GitHub sign-in")
+        modal: true
+        closePolicy: Popup.NoAutoClose
+        onClosed: clipboardFeedback.stop()
+
+        Connections {
+            target: backend
+            function onGithubSyncChanged() {
+                if (backend.githubLoginActive && !githubDeviceDialog.visible)
+                    githubDeviceDialog.open()
+                else if (!backend.githubLoginActive && githubDeviceDialog.visible)
+                    githubDeviceDialog.close()
+            }
+        }
+
+        ColumnLayout {
+            width: parent.width
+            spacing: 8
+
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: backend.githubLoginCode.length
+                    ? qsTr("Copy this device activation code, then enter it on GitHub.")
+                    : backend.githubLoginUrl.length
+                        ? qsTr("Open GitHub to approve sign-in.")
+                        : qsTr("Waiting for GitHub to provide sign-in instructions…")
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                visible: backend.githubLoginCode.length > 0
+
+                TextField {
+                    id: deviceCode
+                    objectName: "githubDeviceCode"
+                    Layout.fillWidth: true
+                    text: backend.githubLoginCode
+                    readOnly: true
+                    selectByMouse: true
+                    font.family: "monospace"
+                    font.bold: true
+                    Accessible.name: qsTr("GitHub device activation code")
+                }
+
+                Button {
+                    ClickCursor {}
+                    text: clipboardFeedback.running ? qsTr("Copied") : qsTr("Copy code")
+                    onClicked: {
+                        deviceCode.selectAll()
+                        deviceCode.copy()
+                        clipboardFeedback.restart()
+                    }
+                }
+
+                Timer {
+                    id: clipboardFeedback
+                    interval: 2000
+                }
+            }
+        }
+
+        footer: DialogButtonBox {
+            Button {
+                ClickCursor {}
+                text: qsTr("Open GitHub")
+                enabled: backend.githubLoginUrl.length > 0
+                onClicked: Qt.openUrlExternally(backend.githubLoginUrl)
+            }
+
+            Button {
+                ClickCursor {}
+                text: qsTr("Cancel")
+                onClicked: backend.cancelGitHubSignIn()
+            }
+        }
+    }
+
+    FileDialog {
+        id: importDialog
+        title: qsTr("Import wordbook")
+        nameFilters: [qsTr("JSON files (*.json)")]
+        onAccepted: notebook.transferStatus = backend.importNotebook(selectedFile)
+            ? qsTr("Wordbook imported.") : qsTr("Could not import the wordbook.")
+    }
+
+    FileDialog {
+        id: downloadDialog
+        title: qsTr("Export wordbook")
+        fileMode: FileDialog.SaveFile
+        nameFilters: [qsTr("JSON files (*.json)")]
+        defaultSuffix: "json"
+        onAccepted: {
+            const entries = notebook.savedEntries.map(entry => {
+                const share = backend.wordFrequency(entry.word)
+                const tier = Frequency.tier(entry.word, share)
+                return Object.assign({}, entry, {
+                    rarity: Frequency.label(tier),
+                    frequency: share > 0 ? share : null,
+                    frequencyYear: backend.frequencyYear
+                })
+            })
+            notebook.transferStatus = backend.exportNotebook(selectedFile, entries)
+                ? qsTr("Wordbook exported.") : qsTr("Could not download the wordbook.")
+        }
+    }
+
+    Label {
+        width: notebook.width
+        visible: !!notebook.searchPattern && !notebook.matchingEntries.length && notebook.savedEntries.length > 0
+        text: qsTr("No matching words, definitions, or sentences.")
+        wrapMode: Text.Wrap
+    }
+
+    GridLayout {
+        width: notebook.width
+        columns: notebook.sideBySide ? 2 : 1
+        visible: notebook.entry !== null
+        columnSpacing: notebook.wordListGap
+        rowSpacing: 12
+
+        ListView {
+            Layout.fillWidth: notebook.compact
+            Layout.preferredWidth: notebook.wordListWidth
+            readonly property int resultHeight: notebook.searchPattern ? 90 : 44
+            Layout.preferredHeight: Math.min(notebook.compact ? (notebook.searchPattern ? 192 : 132) : 420,
+                Math.max(contentHeight, notebook.visibleWordCount * resultHeight + notebook.raritySectionCount * notebook.rarityHeadingHeight
+                    + Math.max(0, notebook.raritySectionCount - 1) * notebook.raritySectionGap
+                    + (footerItem ? footerItem.height : 0)))
+            Layout.alignment: Qt.AlignTop
+            clip: true
+            model: notebook.listRows
+            ScrollBar.vertical: ScrollBar {}
+
+            footer: Label {
+                width: ListView.view.width
+                topPadding: 6
+                bottomPadding: 6
+                leftPadding: 12
+                rightPadding: 12
+                text: qsTr("Total recorded: %L1").arg(notebook.savedEntries.length)
+                color: "#9898a2"
+                font.pixelSize: 11
+                wrapMode: Text.Wrap
+            }
+
+            delegate: Column {
+                id: listRow
+                required property var modelData
+                required property int index
+                width: ListView.view.width
+
+                Item {
+                    id: rarityHeading
+                    readonly property int sectionGap: listRow.index > 0 ? notebook.raritySectionGap : 0
+                    visible: notebook.sortByRarity && listRow.modelData.sectionStart === true
+                    width: parent.width
+                    height: notebook.rarityHeadingHeight + sectionGap
+
+                    RowLayout {
+                        id: categoryHeading
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.topMargin: rarityHeading.sectionGap
+                        height: notebook.rarityHeadingHeight - 3
+                        spacing: 4
+
+                        ToolButton {
+                            ClickCursor {}
+                            readonly property bool folded: !!notebook.foldedRarity[listRow.modelData.tier]
+                            text: folded ? "+" : "−"
+                            hoverEnabled: true
+                            Material.foreground: hovered ? "#ffffff" : "#b8b8c4"
+                            font.pixelSize: Math.round(Typography.sectionLabelSize * 1.2)
+                            leftPadding: 0
+                            rightPadding: 0
+                            Layout.preferredWidth: notebook.rarityNameInset - categoryHeading.spacing
+                            Layout.preferredHeight: parent.height
+                            Accessible.name: folded
+                                ? qsTr("Expand %1").arg(categoryLabel.text)
+                                : qsTr("Collapse %1").arg(categoryLabel.text)
+                            onClicked: notebook.toggleRarity(listRow.modelData.tier)
+                        }
+
+                        Label {
+                            id: categoryLabel
+                            Layout.minimumWidth: 0
+                            Layout.maximumWidth: Math.max(0, categoryHeading.width - notebook.rarityNameInset
+                                - rarityCount.implicitWidth - categoryHeading.spacing - 3)
+                            text: rarityHeading.visible ? Frequency.label(listRow.modelData.tier) : ""
+                            color: rarityHeading.visible ? Frequency.color(listRow.modelData.tier) : "#9898a2"
+                            font.pixelSize: Typography.sectionLabelSize
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideRight
+                        }
+
+                        Label {
+                            id: rarityCount
+                            text: rarityHeading.visible ? qsTr("(%1)").arg(listRow.modelData.tierCount) : ""
+                            color: "#9898a2"
+                            font.pixelSize: Typography.sectionLabelSize
+                            Layout.rightMargin: 3
+                        }
+
+                        Item { Layout.fillWidth: true }
+                    }
+
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.leftMargin: categoryLabel.x
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        height: 1
+                        color: categoryLabel.color
+                        opacity: 0.65
+                    }
+                }
+
+                ItemDelegate {
+                    ClickCursor {}
+                    id: wordItem
+                    leftPadding: notebook.sortByRarity ? notebook.rarityNameInset : padding
+                    visible: !notebook.sortByRarity || !notebook.foldedRarity[listRow.modelData.tier]
+                    width: parent.width
+                    height: Math.max(listRow.ListView.view.resultHeight, implicitHeight)
+                    text: listRow.modelData.word
+                    contentItem: Item {
+                        implicitHeight: listContent.implicitHeight
+
+                        Column {
+                            id: listContent
+                            width: parent.width
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 3
+
+                            Label {
+                                id: listHeadword
+                                width: parent.width
+                                text: listRow.modelData.word
+                                color: wordItem.highlighted ? "#ffffff" : "#b8b8c4"
+                                font.pixelSize: notebook.listWordSize
+                                font.bold: wordItem.highlighted
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                            }
+
+                            Label {
+                                width: parent.width
+                                visible: text.length > 0
+                                text: notebook.searchPreview(listRow.modelData.word)
+                                textFormat: Text.StyledText
+                                font.pixelSize: 12
+                                color: "#b8b8c4"
+                                wrapMode: Text.Wrap
+                                maximumLineCount: 3
+                                elide: Text.ElideRight
+                            }
+                        }
+                    }
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.leftMargin: Math.max(1, (wordItem.leftPadding - width) / 2)
+                        y: wordItem.contentItem.y + listContent.y + listHeadword.y
+                           + (listHeadword.height - height) / 2
+                        width: 4
+                        height: 28
+                        radius: 1
+                        color: "#ffffff"
+                        visible: wordItem.highlighted
+                    }
+                    highlighted: notebook.entry !== null && notebook.entry.word === listRow.modelData.word
+                    onClicked: notebook.selectedWord = listRow.modelData.word
+                }
+            }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignTop
+            implicitHeight: entryContent.implicitHeight + 24
+            color: "#17171b"
+            border.color: frequencyBadge.visible ? frequencyBadge.tagColor : "#2a2a33"
+            border.width: frequencyBadge.visible ? 2 : 1
+            radius: Math.min(8, theme.radius)
+
+            Column {
+                id: entryContent
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 12
+                spacing: 6
+
+                RowLayout {
+                    width: parent.width
+                    visible: frequencyBadge.visible || encounteredDate.text.length > 0
+                    spacing: 8
+
+                    FrequencyBadge {
+                        id: frequencyBadge
+                        word: notebook.visible && notebook.entry ? notebook.entry.word : ""
+                    }
+
+                    Label {
+                        id: encounteredDate
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        text: notebook.entry ? notebook.dateLabel(notebook.entry.created, qsTr("Encountered %1")) : ""
+                        horizontalAlignment: Text.AlignRight
+                        wrapMode: Text.Wrap
+                        opacity: 0.72
+                        font.pixelSize: 12
+
+                        HoverHandler { id: encounteredHover }
+                        HoverTip {
+                            text: notebook.entry ? notebook.dateLabel(notebook.entry.updated, qsTr("Updated %1")) : ""
+                            visible: encounteredHover.hovered && text.length > 0
+                        }
+                    }
+                }
+
+                Label {
+                    width: parent.width
+                    text: notebook.entry ? notebook.entry.word : ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 36
+                    font.weight: Font.DemiBold
+                }
+
+                Component {
+                    id: wordActions
+
+                    Flow {
+                        spacing: 4
+
+                        ToolButton {
+                            ClickCursor {}
+                            text: qsTr("Look up")
+                            font.pixelSize: 12
+                            horizontalPadding: 7
+                            onClicked: notebook.lookupRequested(notebook.entry.word)
+                        }
+
+                        ToolButton {
+                            ClickCursor {}
+                            Material.foreground: notebook.deleteColor
+                            text: qsTr("Delete")
+                            font.pixelSize: 12
+                            horizontalPadding: 7
+                            onClicked: deleteDialog.showFor(notebook.entry.word)
+                        }
+                    }
+                }
+
+                Loader {
+                    width: parent.width
+                    active: !!notebook.entry && !(notebook.entry.senses || []).length
+                    visible: active
+                    sourceComponent: wordActions
+                }
+
+                Repeater {
+                    model: notebook.entry ? notebook.entry.senses : []
+                    delegate: ColumnLayout {
+                        id: meaning
+                        required property var modelData
+                        required property int index
+                        width: parent.width
+                        spacing: 6
+
+                        Rectangle {
+                            visible: meaning.index > 0
+                            Layout.fillWidth: true
+                            Layout.topMargin: 4
+                            Layout.bottomMargin: 4
+                            implicitHeight: 1
+                            color: "#34343c"
+                        }
+
+                        Label {
+                            Layout.fillWidth: true
+                            visible: text.length > 0
+                            text: meaning.modelData.partOfSpeech
+                            textFormat: Text.PlainText
+                            color: theme.accent
+                        }
+
+                        SentenceNotes {
+                            id: savedSenseNotes
+                            Layout.fillWidth: true
+                            word: notebook.entry ? notebook.entry.word : ""
+                            definition: meaning.modelData.definition
+                            partOfSpeech: meaning.modelData.partOfSpeech
+                            sentences: meaning.modelData.sentences
+                            wordsBySentence: notebook.wordsBySentence
+                            linkTargets: notebook.linkTargets
+                            linkSignature: notebook.linkSignature
+                            highlightText: notebook.searchPattern ? notebook.highlightedText : null
+                            onWordLinkActivated: (word) => notebook.openWord(word)
+
+                            definitionContent: Label {
+                                text: savedSenseNotes.linkedDefinition(meaning.modelData.definition)
+                                textFormat: Text.StyledText
+                                linkColor: theme.accent
+                                wrapMode: Text.Wrap
+                                font.pixelSize: 16
+                                onLinkActivated: (link) => notebook.openWord(decodeURIComponent(link))
+                                HoverHandler {
+                                    cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                }
+                            }
+
+                            afterDefinition: Column {
+                                spacing: 4
+
+                                Loader {
+                                    width: parent.width
+                                    active: meaning.index === 0
+                                    visible: active
+                                    sourceComponent: wordActions
+                                }
+
+                                Rectangle {
+                                    width: parent.width
+                                    height: 1
+                                    color: "#34343c"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: deleteDialog
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(420, parent.width - 32)
+        modal: true
+        closePolicy: Popup.CloseOnEscape
+        title: qsTr("Delete word")
+
+        property string originalWord: ""
+        property bool failed: false
+
+        Binding {
+            target: deleteDialog.header
+            property: "color"
+            value: notebook.deleteColor
+        }
+
+        function showFor(word) {
+            originalWord = word
+            failed = false
+            open()
+        }
+
+        function submit() {
+            if (backend.deleteNotebookWord(originalWord))
+                close()
+            else
+                failed = true
+        }
+
+        onOpened: cancelWordAction.forceActiveFocus()
+
+        contentItem: ColumnLayout {
+            spacing: 8
+
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Delete “%1” and all its saved meanings and sentences?").arg(deleteDialog.originalWord)
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+            }
+
+            Label {
+                Layout.fillWidth: true
+                visible: deleteDialog.failed
+                text: qsTr("Could not delete the word. Try again.")
+                wrapMode: Text.Wrap
+            }
+
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+
+                Button {
+                    ClickCursor {}
+                    id: cancelWordAction
+                    text: qsTr("Cancel")
+                    flat: true
+                    onClicked: deleteDialog.close()
+                }
+
+                Button {
+                    ClickCursor {}
+                    text: qsTr("Delete")
+                    Material.foreground: notebook.deleteColor
+                    onClicked: deleteDialog.submit()
+                }
+            }
+        }
+    }
+}

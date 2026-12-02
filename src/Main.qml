@@ -2,13 +2,14 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
+import "Typography.js" as Typography
 
 ApplicationWindow {
     id: win
     width: 820
     height: 680
-    minimumWidth: 560
-    minimumHeight: 460
+    minimumWidth: 340
+    minimumHeight: 300
     visible: true
     title: "Lexicon"
     color: "#0e0e10"
@@ -19,21 +20,53 @@ ApplicationWindow {
     Material.foreground: "#e9e9ec"
     Material.roundedScale: theme.radius
 
-    property bool helpVisible: false
+    readonly property int navigationRailWidth: 60
+    readonly property bool compact: width - navigationRailWidth < 560
+    readonly property bool shortWindow: height < 460
+    readonly property int navigationButtonSize: 48
+    readonly property int navigationIconSize: 32
+    readonly property int settingsIconSize: 24
+    readonly property int pageMargin: compact ? 16 : 28
+    readonly property int headerMargin: shortWindow ? 8 : 24
+    readonly property int mastheadHeight: shortWindow ? 32 : 42
+    readonly property int pageGap: shortWindow ? 10 : 16
+    readonly property int pageTop: headerMargin + mastheadHeight + pageGap
+
+    property string currentPage: "dictionary"
     property color accentColor: theme.accent
     property color textPrimary: "#e9e9ec"
     property color textSecondary: "#9898a2"
     property color surfaceColor: "#17171b"
     property color lineColor: "#2a2a33"
-    readonly property bool typing: search.field.activeFocus
+    readonly property bool typing: activeFocusItem instanceof TextInput
+                                   || activeFocusItem instanceof TextEdit
     readonly property int textAlign: Qt.application.layoutDirection === Qt.RightToLeft ? Text.AlignRight : Text.AlignLeft
 
-    function lookup(word) {
+    Binding {
+        target: theme
+        property: "accentOverride"
+        value: backend.accentOverride
+    }
+
+    function lookup(word, source) {
         word = (word || "").trim()
         if (word.length === 0)
             return
+        currentPage = "dictionary"
         search.setText(word)
-        backend.search(word)
+        backend.search(word, source || "")
+    }
+
+    function dismissToolbarFocus(position) {
+        if (currentPage === "dictionary")
+            search.releaseFocusAt(null, position)
+        else if (currentPage === "wordbook")
+            notebook.releaseToolbarFocusAt(null, position)
+    }
+
+    function focusSearch() {
+        currentPage = "dictionary"
+        search.focusField()
     }
 
     function chooseSource(index) {
@@ -42,63 +75,187 @@ ApplicationWindow {
             backend.source = list[index].id
     }
 
-    Shortcut { sequences: [StandardKey.Quit]; context: Qt.ApplicationShortcut; onActivated: Qt.quit() }
-    Shortcut {
-        sequence: "Q"; context: Qt.ApplicationShortcut
-        enabled: !win.typing && !win.helpVisible
-        onActivated: Qt.quit()
-    }
-    Shortcut {
-        sequence: "?"; context: Qt.ApplicationShortcut
-        enabled: !win.typing
-        onActivated: win.helpVisible = !win.helpVisible
-    }
-    Shortcut {
-        sequence: "Esc"; context: Qt.ApplicationShortcut
-        enabled: win.helpVisible
-        onActivated: win.helpVisible = false
-    }
-    Shortcut {
-        sequence: "Ctrl+L"; context: Qt.ApplicationShortcut
-        onActivated: search.focusField()
-    }
-    Shortcut {
-        sequence: "/"; context: Qt.ApplicationShortcut
-        enabled: !win.typing && !win.helpVisible
-        onActivated: search.focusField()
-    }
-    Shortcut {
-        sequence: "R"; context: Qt.ApplicationShortcut
-        enabled: !win.typing && !win.helpVisible && backend.status === "error"
-        onActivated: backend.retry()
-    }
-    Shortcut {
-        sequence: "Ctrl+1"; context: Qt.ApplicationShortcut
-        onActivated: win.chooseSource(0)
-    }
-    Shortcut {
-        sequence: "Ctrl+2"; context: Qt.ApplicationShortcut
-        onActivated: win.chooseSource(1)
-    }
-    Shortcut {
-        sequence: "Ctrl+3"; context: Qt.ApplicationShortcut
-        onActivated: win.chooseSource(2)
+    Repeater {
+        model: [
+            { action: "focusSearch", run: () => win.focusSearch() },
+            { action: "retry", run: () => backend.retry() },
+            { action: "shortcuts", run: () => notebook.openSettings(2) },
+            { action: "quit", run: () => Qt.quit() },
+            { action: "dictionary1", run: () => win.chooseSource(0) },
+            { action: "dictionary2", run: () => win.chooseSource(1) },
+            { action: "dictionary3", run: () => win.chooseSource(2) },
+            { action: "dictionary4", run: () => win.chooseSource(3) }
+        ]
+
+        delegate: Item {
+            required property var modelData
+
+            Shortcut {
+                sequences: {
+                    const keys = backend.shortcuts[modelData.action]
+                    return win.typing ? Array.from(keys).filter(key => /^(Ctrl|Alt|Meta)\+|^F\d+$/.test(key)) : keys
+                }
+                enabled: !notebook.settingsOpen && !writingNotebook.dialogOpen && (modelData.action !== "retry" || backend.status === "error")
+                onActivated: modelData.run()
+            }
+        }
     }
 
-    onHelpVisibleChanged: backend.clearSuggestions()
+    onCurrentPageChanged: {
+        backend.clearSuggestions()
+        scroll.contentItem.contentY = 0
+    }
 
     Item {
         anchors.fill: parent
         LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
         LayoutMirroring.childrenInherit: true
 
+        Rectangle {
+            id: navigationRail
+            objectName: "navigationRail"
+            width: win.navigationRailWidth
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            color: win.surfaceColor
+
+            Rectangle {
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                width: 1
+                color: win.lineColor
+            }
+
+            Column {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.top: parent.top
+                anchors.topMargin: win.headerMargin + (win.mastheadHeight - win.navigationButtonSize) / 2
+                spacing: 4
+
+                Repeater {
+                    model: [
+                        { page: "dictionary", label: qsTr("Dictionary") },
+                        { page: "wordbook", label: qsTr("Wordbook") },
+                        { page: "notepad", label: qsTr("Notepad") }
+                    ]
+
+                    Column {
+                        required property var modelData
+
+                        Button {
+                            ClickCursor {}
+                            width: win.navigationButtonSize
+                            height: win.navigationButtonSize
+                            padding: 6
+                            text: modelData.label
+                            display: AbstractButton.IconOnly
+                            hoverEnabled: true
+                            readonly property bool selected: win.currentPage === modelData.page
+                                || (modelData.page === "wordbook" && win.currentPage === "wordmap")
+                            flat: true
+                            icon.source: "qrc:/icons/" + modelData.page + (selected ? "-filled.svg" : ".svg")
+                            icon.color: selected ? win.accentColor : "#b8b8c4"
+                            icon.width: win.navigationIconSize
+                            icon.height: win.navigationIconSize
+                            Accessible.name: modelData.label
+
+                            HoverTip {
+                                text: parent.text
+                                visible: parent.hovered || parent.visualFocus
+                            }
+                            onClicked: {
+                                if (modelData.page === "dictionary")
+                                    win.focusSearch()
+                                else
+                                    win.currentPage = modelData.page
+                            }
+                        }
+
+                        Repeater {
+                            model: modelData.page === "wordbook"
+                                && (win.currentPage === "wordbook" || win.currentPage === "wordmap")
+                                ? [
+                                    { page: "wordbook", label: qsTr("List") },
+                                    { page: "wordmap", label: qsTr("Map") }
+                                ] : []
+
+                            ToolButton {
+                                required property var modelData
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: win.navigationButtonSize
+                                height: 24
+                                padding: 0
+                                text: modelData.label
+                                font.pixelSize: 11
+                                font.bold: win.currentPage === modelData.page
+                                Material.foreground: win.currentPage === modelData.page ? win.accentColor : "#b8b8c4"
+                                Accessible.name: modelData.label
+                                ClickCursor {}
+                                onClicked: win.currentPage = modelData.page
+                            }
+                        }
+                    }
+                }
+            }
+
+            ToolButton {
+                ClickCursor {}
+                objectName: "settingsButton"
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 8
+                width: 40
+                height: 40
+                display: AbstractButton.IconOnly
+                icon.source: "qrc:/icons/settings.svg"
+                icon.color: "#b8b8c4"
+                icon.width: win.settingsIconSize
+                icon.height: win.settingsIconSize
+                Accessible.name: qsTr("Settings")
+                hoverEnabled: true
+                HoverTip {
+                    text: parent.Accessible.name
+                    visible: parent.hovered || parent.visualFocus
+                }
+                onClicked: notebook.openSettings()
+            }
+        }
+
         ColumnLayout {
-            anchors.fill: parent
+            anchors.left: navigationRail.right
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
             spacing: 0
 
             Item {
                 Layout.fillWidth: true
-                Layout.topMargin: 24
+                Layout.topMargin: win.headerMargin
+                implicitHeight: win.mastheadHeight
+
+                Item {
+                    width: Math.min(parent.width - 2 * win.pageMargin, 720)
+                    height: parent.height
+                    anchors.horizontalCenter: parent.horizontalCenter
+
+                    Text {
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "LEXICON"
+                        color: win.textSecondary
+                        font.pixelSize: 13
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: 2.6
+                    }
+                }
+            }
+
+            Item {
+                visible: win.currentPage === "dictionary"
+                Layout.fillWidth: true
+                Layout.topMargin: win.pageGap
                 Layout.bottomMargin: 4
                 implicitHeight: header.implicitHeight
                 // The suggestion list hangs below the search bar and must paint
@@ -107,65 +264,38 @@ ApplicationWindow {
 
                 Column {
                     id: header
-                    width: Math.min(parent.width - 56, 720)
+                    width: Math.min(parent.width - 2 * win.pageMargin, 720)
                     anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: 16
+                    spacing: win.shortWindow ? 6 : 16
 
-                    Item {
+                    PageHeading {
                         width: parent.width
-                        height: 26
-
-                        Text {
-                            anchors.left: parent.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "LEXICON"
-                            color: win.textSecondary
-                            font.pixelSize: 13
-                            font.weight: Font.DemiBold
-                            font.letterSpacing: 2.6
-                        }
-
-                        Rectangle {
-                            id: helpButton
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 26
-                            height: 26
-                            radius: Math.min(4, theme.radius)
-                            color: helpMouse.containsMouse ? "#202028" : "transparent"
-                            border.width: 1
-                            border.color: win.lineColor
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: "?"
-                                color: win.textSecondary
-                                font.pixelSize: 13
-                            }
-
-                            MouseArea {
-                                id: helpMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: win.helpVisible = !win.helpVisible
-                            }
-                        }
+                        visible: win.currentPage === "dictionary"
+                        page: "dictionary"
+                        title: qsTr("Dictionary")
                     }
 
                     SearchBar {
                         id: search
                         width: parent.width
                         z: 10
+                        visible: win.currentPage === "dictionary"
+                        compact: win.compact
+                        maximumSuggestionsHeight: win.height - win.pageTop - y - height - 12
                         foreground: win.textPrimary
                         hint: win.textSecondary
                         surface: win.surfaceColor
                         line: win.lineColor
                         onSearchRequested: (word) => win.lookup(word)
+                        onSearchCleared: {
+                            backend.search("")
+                            scroll.contentItem.contentY = 0
+                        }
                     }
 
                     SourceBar {
                         width: parent.width
+                        visible: win.currentPage === "dictionary"
                         hint: win.textSecondary
                         line: win.lineColor
                     }
@@ -176,23 +306,90 @@ ApplicationWindow {
                 id: scroll
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.topMargin: 20
+                Layout.topMargin: win.currentPage === "dictionary"
+                    ? (win.shortWindow ? 8 : 20) : win.pageGap - 8
                 clip: true
                 contentWidth: availableWidth
+                contentHeight: page.height
                 ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-                ScrollBar.vertical.policy: ScrollBar.AsNeeded
+                ScrollBar.vertical: ScrollBar {
+                    id: pageScrollBar
+                    orientation: Qt.Vertical
+                    anchors.top: scroll.top
+                    anchors.bottom: scroll.bottom
+                    anchors.right: scroll.right
+                    policy: ScrollBar.AsNeeded
+                    minimumSize: 0.07
+                    implicitWidth: 16
+                    padding: 3
+
+                    background: Rectangle {
+                        visible: pageScrollBar.size < 1
+                        color: win.surfaceColor
+                        radius: 4
+                    }
+
+                    contentItem: Rectangle {
+                        visible: pageScrollBar.size < 1
+                        color: pageScrollBar.pressed || pageScrollBar.hovered ? win.accentColor : win.textSecondary
+                        radius: 5
+                    }
+                }
 
                 Item {
                     id: page
                     width: scroll.availableWidth
-                    height: contentColumn.height + 64
+                    height: (win.currentPage === "wordbook" ? notebook.height
+                           : win.currentPage === "notepad" ? writingNotebook.height
+                           : win.currentPage === "wordmap" ? wordMap.height : contentColumn.height)
+                           + (win.shortWindow ? 24 : 64)
+
+                    NotebookView {
+                        id: notebook
+                        width: Math.min(720, page.width - 2 * win.pageMargin)
+                        x: (page.width - width) / 2
+                        y: 8
+                        visible: win.currentPage === "wordbook"
+                        onLookupRequested: (word) => win.lookup(word)
+                        onCardRequested: (position) => {
+                            const flick = scroll.contentItem
+                            flick.contentY = Math.min(position, Math.max(0, page.height - flick.height))
+                        }
+                    }
+
+                    WordMap {
+                        id: wordMap
+                        width: Math.min(720, page.width - 2 * win.pageMargin)
+                        x: (page.width - width) / 2
+                        y: 8
+                        visible: win.currentPage === "wordmap"
+                        entries: visible ? notebook.savedEntries : []
+                        linkTargets: notebook.linkTargets
+                        onWordRequested: (word) => {
+                            win.currentPage = "wordbook"
+                            notebook.openWord(word)
+                        }
+                    }
+
+                    WritingNotebook {
+                        id: writingNotebook
+                        width: Math.min(720, page.width - 2 * win.pageMargin)
+                        x: (page.width - width) / 2
+                        y: 8
+                        visible: win.currentPage === "notepad"
+                        onScrollRequested: (position) => {
+                            const flick = scroll.contentItem
+                            flick.contentY = Math.min(writingNotebook.y + position, Math.max(0, page.height - flick.height))
+                        }
+                    }
 
                     Column {
                         id: contentColumn
-                        width: Math.min(720, page.width - 56)
+                        width: Math.min(720, page.width - 2 * win.pageMargin)
                         x: (page.width - width) / 2
                         y: 8
                         spacing: 24
+                        visible: win.currentPage === "dictionary"
 
                         // Before the first search: one sentence and what was
                         // looked up before.
@@ -200,15 +397,6 @@ ApplicationWindow {
                             width: parent.width
                             spacing: 18
                             visible: backend.status === "idle"
-
-                            Text {
-                                width: parent.width
-                                text: qsTr("Type a word and press Enter.")
-                                color: win.textSecondary
-                                font.pixelSize: 16
-                                wrapMode: Text.Wrap
-                                horizontalAlignment: win.textAlign
-                            }
 
                             Column {
                                 width: parent.width
@@ -224,9 +412,8 @@ ApplicationWindow {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: qsTr("Recent")
                                         color: win.textPrimary
-                                        font.pixelSize: 12
+                                        font.pixelSize: Typography.sectionLabelSize
                                         font.weight: Font.Medium
-                                        font.letterSpacing: 1.2
                                     }
 
                                     Text {
@@ -255,7 +442,7 @@ ApplicationWindow {
                                         model: backend.history
 
                                         delegate: Rectangle {
-                                            width: wordText.implicitWidth + 24
+                                            width: Math.min(parent.width, wordText.implicitWidth + 24)
                                             height: 30
                                             radius: Math.min(6, theme.radius)
                                             color: wordMouse.containsMouse ? "#202028" : win.surfaceColor
@@ -264,7 +451,10 @@ ApplicationWindow {
 
                                             Text {
                                                 id: wordText
+                                                width: parent.width - 24
                                                 anchors.centerIn: parent
+                                                elide: Text.ElideRight
+                                                textFormat: Text.PlainText
                                                 text: modelData
                                                 color: win.textSecondary
                                                 font.pixelSize: 13
@@ -319,11 +509,48 @@ ApplicationWindow {
 
                             Text {
                                 width: parent.width
-                                text: qsTr("Check the spelling, or try another source.")
+                                visible: !backend.spellingHint.length
+                                text: backend.phraseMatches.length ? qsTr("Possible matches")
+                                    : backend.lookingForPhraseMatches ? qsTr("Looking for possible matches…")
+                                    : qsTr("Check the spelling, or try another source.")
                                 color: win.textSecondary
                                 font.pixelSize: 15
                                 wrapMode: Text.Wrap
                                 horizontalAlignment: win.textAlign
+                            }
+
+                            Text {
+                                width: parent.width
+                                visible: backend.spellingHint.length > 0
+                                text: qsTr("Did you mean: %1").arg(
+                                    '<a href="correction"><i>' + backend.spellingHint + '</i></a>')
+                                textFormat: Text.StyledText
+                                color: win.textSecondary
+                                linkColor: win.accentColor
+                                wrapMode: Text.Wrap
+                                onLinkActivated: win.lookup(backend.spellingHint, backend.source)
+                                HoverHandler {
+                                    cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                }
+                            }
+
+                            Repeater {
+                                model: backend.phraseMatches
+                                delegate: ItemDelegate {
+                                    ClickCursor {}
+                                    id: phraseMatch
+                                    required property string modelData
+                                    width: parent.width
+                                    text: modelData
+                                    contentItem: Text {
+                                        text: phraseMatch.text
+                                        textFormat: Text.PlainText
+                                        color: win.textPrimary
+                                        font.pixelSize: 16
+                                        wrapMode: Text.Wrap
+                                    }
+                                    onClicked: win.lookup(modelData, "wiktionary")
+                                }
                             }
                         }
 
@@ -381,13 +608,51 @@ ApplicationWindow {
 
                         Column {
                             width: parent.width
-                            spacing: 30
+                            spacing: win.compact ? 18 : 30
                             visible: backend.status === "found"
+
+                            Column {
+                                width: parent.width
+                                spacing: 4
+                                visible: backend.correctedFrom.length > 0
+
+                                Text {
+                                    width: parent.width
+                                    text: qsTr("These are results for %1").arg('<i>' + (backend.correctedFrom.length ? backend.word : '') + '</i>')
+                                    textFormat: Text.StyledText
+                                    color: win.textSecondary
+                                    wrapMode: Text.Wrap
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    text: qsTr("Search instead for %1").arg(
+                                        '<a href="original">' + backend.correctedFrom + '</a>')
+                                    textFormat: Text.StyledText
+                                    color: win.textSecondary
+                                    linkColor: win.accentColor
+                                    wrapMode: Text.Wrap
+                                    onLinkActivated: {
+                                        search.setText(backend.correctedFrom)
+                                        backend.searchOriginalSpelling()
+                                    }
+                                    HoverHandler {
+                                        cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    }
+                                }
+                            }
 
                             ResultView {
                                 width: parent.width
+                                compact: win.compact
                                 word: backend.word
                                 entries: backend.entries
+                                linkTargets: notebook.linkTargets
+                                linkSignature: notebook.linkSignature
+                                onWordLinkActivated: (word) => {
+                                    win.currentPage = "wordbook"
+                                    notebook.openWord(word)
+                                }
                                 foreground: win.textPrimary
                                 hint: win.textSecondary
                                 surface: win.surfaceColor
@@ -417,17 +682,10 @@ ApplicationWindow {
             }
         }
 
-        HelpOverlay {
-            id: help
-            anchors.fill: parent
-            z: 50
-            visible: win.helpVisible
-            foreground: win.textPrimary
-            hint: win.textSecondary
-            surface: win.surfaceColor
-            line: win.lineColor
-        }
     }
 
-    Component.onCompleted: search.focusField()
+    Component.onCompleted: {
+        search.focusField()
+        backend.enableAutomaticWordForms()
+    }
 }

@@ -14,7 +14,19 @@ Column {
     property color line: "#2a2a33"
     property color accent: theme.accent
 
+    property var linkTargets: null
+    property string linkSignature: ""
     signal lookupRequested(string word)
+    signal wordLinkActivated(string word)
+
+    readonly property var savedSenses: {
+        const word = root.word.toLowerCase()
+        for (const entry of backend.notebook) {
+            if (entry.word.toLowerCase() === word)
+                return entry.senses
+        }
+        return []
+    }
 
     readonly property var pronunciations: {
         const out = []
@@ -47,7 +59,9 @@ Column {
         return qsTr("Forms") + ": " + shown + (forms.length > 5 ? " …" : "")
     }
 
-    spacing: 30
+    property bool compact: false
+
+    spacing: compact ? 18 : 30
 
     Column {
         width: parent.width
@@ -57,12 +71,16 @@ Column {
             width: parent.width
             text: root.word
             color: root.foreground
-            font.pixelSize: 42
+            font.pixelSize: root.compact ? 32 : 42
             font.weight: Font.DemiBold
             font.letterSpacing: -0.4
             wrapMode: Text.Wrap
             maximumLineCount: 2
             elide: Text.ElideRight
+        }
+
+        FrequencyBadge {
+            word: root.visible ? root.word : ""
         }
 
         Text {
@@ -88,6 +106,8 @@ Column {
         model: root.entries
 
         delegate: Column {
+            id: part
+            readonly property string partOfSpeech: modelData.partOfSpeech || ""
             width: parent.width
             spacing: 12
 
@@ -116,13 +136,35 @@ Column {
                         horizontalAlignment: Text.AlignRight
                     }
 
-                    Column {
+                    SentenceNotes {
+                        id: dictionarySenseNotes
+                        linkTargets: root.linkTargets
+                        linkSignature: root.linkSignature
                         width: parent.width - 36
-                        spacing: 8
+                        word: root.word
+                        addBesideDefinition: true
+                        source: backend.source
+                        definition: modelData.definition
+                        partOfSpeech: part.partOfSpeech
+                        sentences: {
+                            for (const sense of root.savedSenses) {
+                                if (sense.definition === definition
+                                        && sense.partOfSpeech === partOfSpeech)
+                                    return sense.sentences
+                            }
+                            return []
+                        }
 
-                        Text {
-                            width: parent.width
-                            text: modelData.definition
+                        definitionContent: Text {
+                            text: dictionarySenseNotes.linkedDefinition(modelData.definition
+                                .replace(/\s+(?:\\r\\n|[\\/]n)\s+|\s*[\r\n]+\s*/g, " ")
+                                .replace(/(\bpast )particle(?= of\b)/gi, "$1participle"))
+                            textFormat: Text.StyledText
+                            linkColor: root.accent
+                            onLinkActivated: (link) => root.wordLinkActivated(decodeURIComponent(link))
+                            HoverHandler {
+                                cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            }
                             color: root.foreground
                             font.pixelSize: 16
                             lineHeight: 1.4
@@ -130,9 +172,8 @@ Column {
                             wrapMode: Text.WordWrap
                         }
 
-                        Text {
-                            width: parent.width
-                            visible: text.length > 0
+                        afterDefinition: Text {
+                            height: text.length > 0 ? implicitHeight : 0
                             text: {
                                 const examples = modelData.examples || []
                                 const shown = []
@@ -179,7 +220,7 @@ Column {
                         model: modelData.synonyms.slice(0, 10)
 
                         delegate: Rectangle {
-                            width: synonymText.implicitWidth + 20
+                            width: Math.min(parent.width, synonymText.implicitWidth + 20)
                             height: 26
                             radius: Math.min(4, theme.radius)
                             color: synonymMouse.containsMouse
@@ -188,7 +229,10 @@ Column {
 
                             Text {
                                 id: synonymText
+                                width: parent.width - 20
                                 anchors.centerIn: parent
+                                elide: Text.ElideRight
+                                textFormat: Text.PlainText
                                 text: modelData
                                 color: root.foreground
                                 font.pixelSize: 13
@@ -235,7 +279,7 @@ Column {
                         model: modelData.antonyms.slice(0, 8)
 
                         delegate: Rectangle {
-                            width: antonymText.implicitWidth + 20
+                            width: Math.min(parent.width, antonymText.implicitWidth + 20)
                             height: 26
                             radius: Math.min(4, theme.radius)
                             color: antonymMouse.containsMouse
@@ -244,7 +288,10 @@ Column {
 
                             Text {
                                 id: antonymText
+                                width: parent.width - 20
                                 anchors.centerIn: parent
+                                elide: Text.ElideRight
+                                textFormat: Text.PlainText
                                 text: modelData
                                 color: root.foreground
                                 font.pixelSize: 13

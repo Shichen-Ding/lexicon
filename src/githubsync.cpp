@@ -1,0 +1,463 @@
+#include "backend.h"
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QProcessEnvironment>
+#include <QRegularExpression>
+#include <QSaveFile>
+#include <QStandardPaths>
+#include <utility>
+
+namespace {
+const QString repositoryName = QStringLiteral("lexicon-notebook");
+
+QJsonObject indexNotebook(const QJsonArray &entries)
+{
+    QJsonObject index;
+    for (const auto &value : entries) {
+        const auto entry = value.toObject();
+        index.insert(entry.value("word").toString().simplified().toCaseFolded(), entry);
+    }
+    return index;
+}
+}
+
+Backend::~Backend()
+{
+    m_gitHub.disconnect(this);
+    if (m_gitHub.state() != QProcess::NotRunning) {
+        m_gitHub.kill();
+        m_gitHub.waitForFinished();
+    }
+}
+
+void Backend::initGitHubSync()
+{
+    m_syncTimer.setInterval(60000);
+    m_syncAfterEdit.setSingleShot(true);
+    m_syncAfterEdit.setInterval(1500);
+    m_gitHubTimeout.setSingleShot(true);
+    connect(&m_gitHubTimeout, &QTimer::timeout, &m_gitHub, &QProcess::kill);
+    const auto sync = [this] { startGitHubSync(false); };
+    connect(&m_syncTimer, &QTimer::timeout, this, sync);
+    connect(&m_syncAfterEdit, &QTimer::timeout, this, sync);
+    connect(this, &Backend::notebookChanged, this, [this] {
+        if (githubSyncEnabled())
+            m_syncAfterEdit.start();
+    });
+    if (readGitHubState() && githubSyncEnabled()) {
+        m_syncTimer.start();
+        QTimer::singleShot(0, this, sync);
+    }
+}
+
+bool Backend::readGitHubState()
+{
+    QFile file(m_stateDirectory + "/github-sync.json");
+    if (!file.exists()) {
+        m_syncState = {};
+        return true;
+    }
+    if (!file.open(QIODevice::ReadOnly))
+        return false;
+    const auto document = QJsonDocument::fromJson(file.readAll());
+    if (!document.isObject())
+        return false;
+    m_syncState = document.object();
+    return true;
+}
+
+bool Backend::saveGitHubState(const QJsonObject &state)
+{
+    QSaveFile file(m_stateDirectory + "/github-sync.json");
+    const auto data = QJsonDocument(state).toJson(QJsonDocument::Compact);
+    if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit())
+        return false;
+    m_syncState = state;
+    return true;
+}
+
+void Backend::syncWithGitHub()
+{
+    if (githubSyncBusy())
+        return;
+    m_syncResolutions.clear();
+    startGitHubSync(true);
+}
+
+void Backend::resolveGitHubConflict(bool keepLocal)
+{
+    if (m_syncConflict.isEmpty() || githubSyncBusy())
+        return;
+    m_syncResolutions.insert(m_syncConflict, {m_conflictLocal, m_conflictRemote, keepLocal});
+    startGitHubSync(false);
+}
+
+void Backend::cancelGitHubSignIn()
+{
+    if (m_loginActive)
+        m_gitHub.kill();
+}
+
+void Backend::disconnectGitHub()
+{
+    if (githubSyncBusy())
+        return;
+    QLockFile lock(m_stateDirectory + "/github-sync.lock");
+    lock.setStaleLockTime(0);
+    if (!lock.tryLock(0) || !readGitHubState()) {
+        finishGitHubSync(tr("Could not open GitHub sync settings."));
+        return;
+    }
+    auto state = m_syncState;
+    state["enabled"] = false;
+    if (!saveGitHubState(state)) {
+        finishGitHubSync(tr("Could not save GitHub sync settings."));
+        return;
+    }
+    m_syncTimer.stop();
+    m_syncAfterEdit.stop();
+    m_syncConflict.clear();
+    m_syncResolutions.clear();
+    finishGitHubSync(tr("GitHub sync disconnected."));
+}
+
+void Backend::startGitHubSync(bool allowLogin)
+{
+    if (githubSyncBusy() || (!allowLogin && !githubSyncEnabled()))
+        return;
+    if (!m_syncConflict.isEmpty() && !allowLogin && !m_syncResolutions.contains(m_syncConflict))
+        return;
+    if (!QDir().mkpath(m_stateDirectory)) {
+        finishGitHubSync(tr("Could not open the notebook folder."));
+        return;
+    }
+    auto lock = std::make_unique<QLockFile>(m_stateDirectory + "/github-sync.lock");
+    lock->setStaleLockTime(0);
+    if (!lock->tryLock(0)) {
+        finishGitHubSync(tr("Another Lexicon window is syncing."));
+        return;
+    }
+    m_syncLock = std::move(lock);
+    if (!readGitHubState()) {
+        finishGitHubSync(tr("Could not open GitHub sync settings."));
+        return;
+    }
+    if (!allowLogin && !githubSyncEnabled()) {
+        m_syncTimer.stop();
+        finishGitHubSync(tr("GitHub sync disconnected."));
+        return;
+    }
+
+    m_syncStatus = tr("Connecting to GitHub…");
+    emit githubSyncChanged();
+    const auto openAccount = [this](bool ok, int, const QJsonObject &user) {
+        const auto owner = user.value("login").toString();
+        const auto account = user.value("node_id").toString();
+        static const QRegularExpression username("^[a-zA-Z0-9-]+$");
+        if (!ok || account.isEmpty() || !username.match(owner).hasMatch()) {
+            finishGitHubSync(tr("Could not reach your GitHub account. Check GitHub CLI sign-in and try again."));
+            return;
+        }
+        if (m_syncState.contains("account") && m_syncState.value("account").toString() != account) {
+            finishGitHubSync(tr("Switch GitHub CLI back to the account this notebook was synced with."));
+            return;
+        }
+        auto state = m_syncState;
+        state["account"] = account;
+        state["enabled"] = true;
+        if (state != m_syncState && !saveGitHubState(state)) {
+            finishGitHubSync(tr("Could not save GitHub sync settings."));
+            return;
+        }
+        if (!m_syncTimer.isActive())
+            m_syncTimer.start();
+        findGitHubRepository(owner);
+    };
+
+    runGitHub({"api", "--hostname", "github.com", "user"},
+              [this, allowLogin, openAccount](bool ok, int status, const QJsonObject &user) {
+        if (ok || !allowLogin || (status != 401 && status != 1)) {
+            openAccount(ok, status, user);
+            return;
+        }
+        m_loginActive = true;
+        m_syncStatus = tr("Waiting for GitHub sign-in…");
+        emit githubSyncChanged();
+        runGitHub({"auth", "login", "--hostname", "github.com", "--web", "--git-protocol", "https", "--skip-ssh-key"},
+                  [this, openAccount](bool signedIn, int, const QJsonObject &) {
+            m_loginActive = false;
+            m_loginCode.clear();
+            m_loginUrl.clear();
+            emit githubSyncChanged();
+            if (signedIn)
+                runGitHub({"api", "--hostname", "github.com", "user"}, openAccount);
+            else
+                finishGitHubSync(tr("GitHub sign-in failed. Check that GitHub CLI is installed and try again."));
+        }, {}, true);
+    });
+}
+
+void Backend::runGitHub(const QStringList &arguments,
+                        std::function<void(bool, int, const QJsonObject &)> done,
+                        const QJsonObject &input, bool login)
+{
+    // Every command runs to completion before the next one starts.
+    m_gitHub.disconnect(this);
+    auto env = QProcessEnvironment::systemEnvironment();
+    env.insert("GH_PROMPT_DISABLED", "1");
+    env.insert("NO_COLOR", "1");
+    env.insert("GH_HOST", "github.com");
+    env.remove("GH_DEBUG");
+    env.remove("GH_FORCE_TTY");
+    env.remove("GH_ENTERPRISE_TOKEN");
+    env.remove("GITHUB_ENTERPRISE_TOKEN");
+    env.remove("GH_TOKEN");
+    env.remove("GITHUB_TOKEN");
+    m_gitHub.setProcessEnvironment(env);
+
+    // gh versions differ in which stream they use for sign-in instructions.
+    m_gitHub.setProcessChannelMode(login ? QProcess::MergedChannels : QProcess::SeparateChannels);
+    auto loginOutput = std::make_shared<QByteArray>();
+    if (login) {
+        connect(&m_gitHub, &QProcess::readyReadStandardOutput, this, [this, loginOutput] {
+            *loginOutput += m_gitHub.readAllStandardOutput();
+            auto output = QString::fromUtf8(*loginOutput);
+            static const QRegularExpression colorEscape("\\x1b\\[[0-9;]*m");
+            output.remove(colorEscape);
+            static const QRegularExpression code(
+                R"(one-time code\s*[:(]?\s*([A-Z0-9]{4}-[A-Z0-9]{4})\b)",
+                QRegularExpression::CaseInsensitiveOption);
+            static const QRegularExpression url(
+                R"(https://github\.com/login/(?:device|oauth/authorize)(?:\?[^\s]+)?(?=\s))");
+            const auto deviceCode = code.match(output).captured(1);
+            auto loginUrl = url.match(output).captured();
+            if (!deviceCode.isEmpty())
+                loginUrl = "https://github.com/login/device";
+            else if (loginUrl == "https://github.com/login/device")
+                loginUrl.clear();
+            if (loginUrl != m_loginUrl || deviceCode != m_loginCode) {
+                m_loginUrl = loginUrl;
+                m_loginCode = deviceCode;
+                emit githubSyncChanged();
+            }
+        });
+    }
+    connect(&m_gitHub, &QProcess::started, this, [this, input] {
+        if (!input.isEmpty())
+            m_gitHub.write(QJsonDocument(input).toJson(QJsonDocument::Compact));
+        m_gitHub.closeWriteChannel();
+    });
+    connect(&m_gitHub, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart)
+            finishGitHubSync(tr("Install GitHub CLI (gh) to use GitHub sync."));
+    });
+    connect(&m_gitHub, &QProcess::finished, this, [this, done, loginOutput, login](int exitCode, QProcess::ExitStatus exitStatus) {
+        m_gitHubTimeout.stop();
+        const auto stdoutData = m_gitHub.readAllStandardOutput();
+        const auto output = login ? QJsonObject{} : QJsonDocument::fromJson(stdoutData).object();
+        const auto errors = QString::fromUtf8(login ? *loginOutput + stdoutData : m_gitHub.readAllStandardError());
+        static const QRegularExpression httpCode("\\bHTTP (\\d{3})\\b");
+        if (exitCode != 0 && errors.contains("mise ERROR Failed to install")) {
+            finishGitHubSync(tr("GitHub CLI could not be installed. Install the github-cli package and try again."));
+            return;
+        }
+        int status = httpCode.match(errors).captured(1).toInt();
+        if (!status && (errors.contains("gh auth login")))
+            status = 1;
+        done(exitStatus == QProcess::NormalExit && exitCode == 0, status, output);
+    });
+    m_gitHubTimeout.start(login ? 15 * 60 * 1000 : 30 * 1000);
+    auto executable = QStandardPaths::findExecutable("gh");
+#ifdef Q_OS_LINUX
+    if (executable.endsWith("/mise/shims/gh")) {
+        auto paths = env.value("PATH").split(QDir::listSeparator(), Qt::SkipEmptyParts);
+        paths.removeAll(QFileInfo(executable).absolutePath());
+        if (!paths.isEmpty()) {
+            const auto installed = QStandardPaths::findExecutable("gh", paths);
+            if (!installed.isEmpty())
+                executable = installed;
+        }
+    }
+#endif
+    m_gitHub.start(executable.isEmpty() ? QStringLiteral("gh") : executable, arguments);
+}
+
+void Backend::findGitHubRepository(const QString &owner)
+{
+    const QString endpoint = "repos/" + owner + "/" + repositoryName;
+    runGitHub({"api", "--hostname", "github.com", endpoint},
+              [this, owner](bool ok, int status, const QJsonObject &repo) {
+        if (ok) {
+            useGitHubRepository(owner, repo);
+        } else if (status == 404 && !m_syncState.contains("repository")) {
+            const QJsonObject body{{"name", repositoryName}, {"private", true}, {"auto_init", true},
+                                   {"description", "Lexicon notebook sync"}};
+            runGitHub({"api", "--hostname", "github.com", "--method", "POST", "user/repos", "--input", "-"},
+                      [this, owner](bool created, int, const QJsonObject &result) {
+                if (created)
+                    useGitHubRepository(owner, result);
+                else
+                    finishGitHubSync(tr("Could not create the private Lexicon repository. Try syncing again."));
+            }, body);
+        } else {
+            finishGitHubSync(tr("Could not open the private Lexicon repository."));
+        }
+    });
+}
+
+void Backend::useGitHubRepository(const QString &owner, const QJsonObject &repo)
+{
+    const QString id = repo.value("node_id").toString();
+    const QString fullName = owner + "/" + repositoryName;
+    if (id.isEmpty() || !repo.value("private").toBool()
+        || repo.value("full_name").toString().compare(fullName, Qt::CaseInsensitive) != 0
+        || (m_syncState.contains("repository") && m_syncState.value("repository").toString() != id)) {
+        finishGitHubSync(tr("Sync needs the original private repository %1.").arg(fullName));
+        return;
+    }
+
+    auto state = m_syncState;
+    state["repository"] = id;
+    if (state != m_syncState && !saveGitHubState(state)) {
+        finishGitHubSync(tr("Could not save GitHub sync settings."));
+        return;
+    }
+
+    const QString endpoint = "repos/" + fullName + "/contents/notebook.json";
+    runGitHub({"api", "--hostname", "github.com", endpoint},
+              [this, endpoint](bool ok, int status, const QJsonObject &file) {
+        if (!ok) {
+            if (status == 404 && !m_syncState.value("hasRemote").toBool())
+                syncGitHubNotebook(endpoint, {}, {});
+            else
+                finishGitHubSync(tr("Could not download the GitHub notebook."));
+            return;
+        }
+        const QString sha = file.value("sha").toString();
+        auto encoded = file.value("content").toString().toLatin1();
+        encoded.replace("\n", "");
+        const auto decoded = QByteArray::fromBase64Encoding(encoded, QByteArray::AbortOnBase64DecodingErrors);
+        const auto document = QJsonDocument::fromJson(decoded.decoded);
+        if (sha.isEmpty() || file.value("encoding").toString() != "base64" || !decoded
+            || !document.isArray() || !validNotebook(document.array().toVariantList())
+            || indexNotebook(document.array()).size() != document.array().size()) {
+            finishGitHubSync(tr("The GitHub notebook is invalid or too large to sync."));
+            return;
+        }
+        syncGitHubNotebook(endpoint, document.array(), sha);
+    });
+}
+
+void Backend::syncGitHubNotebook(const QString &endpoint, const QJsonArray &remote, const QString &sha)
+{
+    const auto previous = indexNotebook(m_syncState.value("base").toArray());
+    const auto cloud = indexNotebook(remote);
+    QJsonArray merged;
+    QString conflict;
+    QJsonValue conflictLocal;
+    QJsonValue conflictRemote;
+    const bool applied = updateNotebook([&](QVariantList &entries) {
+        const QJsonArray localEntries = QJsonArray::fromVariantList(entries);
+        const auto local = indexNotebook(localEntries);
+        if (!validNotebook(entries) || local.size() != localEntries.size())
+            return false;
+
+        // Keep local order and append words that only exist on GitHub.
+        QStringList words;
+        const auto wordKey = [](const QJsonValue &value) {
+            return value.toObject().value("word").toString().simplified().toCaseFolded();
+        };
+        for (const auto &value : localEntries)
+            words.append(wordKey(value));
+        for (const auto &value : remote) {
+            const auto word = wordKey(value);
+            if (!local.contains(word))
+                words.append(word);
+        }
+        for (const auto &word : std::as_const(words)) {
+            const auto before = previous.value(word);
+            const auto here = local.value(word);
+            const auto there = cloud.value(word);
+            auto selected = here;
+            if (here == before) {
+                selected = there;
+            } else if (there != before && there != here) {
+                const auto choice = m_syncResolutions.constFind(word);
+                if (choice != m_syncResolutions.cend() && here == choice->local && there == choice->remote) {
+                    selected = choice->keepLocal ? here : there;
+                } else if (conflict.isEmpty()) {
+                    m_syncResolutions.remove(word);
+                    conflict = word;
+                    conflictLocal = here;
+                    conflictRemote = there;
+                }
+            }
+            if (!selected.isUndefined())
+                merged.append(selected);
+        }
+        if (!conflict.isEmpty())
+            return false;
+        entries = merged.toVariantList();
+        return true;
+    });
+    m_syncConflict = conflict;
+    m_conflictLocal = conflictLocal;
+    m_conflictRemote = conflictRemote;
+    if (!applied) {
+        finishGitHubSync(conflict.isEmpty() ? tr("Could not update the local notebook.")
+            : tr("“%1” changed on both devices. Choose which version to keep.").arg(conflict));
+        return;
+    }
+
+    m_syncResolutions.clear();
+
+    // Record what was downloaded before writing. A rejected write can retry
+    // against the downloaded base without losing unsent local changes.
+    auto state = m_syncState;
+    state["base"] = remote;
+    state["hasRemote"] = !sha.isEmpty();
+    if (state != m_syncState && !saveGitHubState(state)) {
+        finishGitHubSync(tr("Could not save GitHub sync settings."));
+        return;
+    }
+    if (!sha.isEmpty() && indexNotebook(merged) == cloud) {
+        finishGitHubSync(tr("Notebook synced with GitHub."));
+        return;
+    }
+    const auto data = QJsonDocument(merged).toJson();
+    if (data.size() > 1024 * 1024) {
+        finishGitHubSync(tr("The notebook is too large for GitHub sync."));
+        return;
+    }
+    QJsonObject input{{"message", "Sync Lexicon notebook"}, {"content", QString::fromLatin1(data.toBase64())}};
+    if (!sha.isEmpty())
+        input["sha"] = sha;
+    runGitHub({"api", "--hostname", "github.com", "--method", "PUT", endpoint, "--input", "-"},
+              [this, merged](bool ok, int status, const QJsonObject &) {
+        if (!ok) {
+            finishGitHubSync(status == 409 || status == 422
+                ? tr("GitHub rejected the update. Sync will check again.")
+                : tr("Could not upload the notebook. Sync will retry."));
+            return;
+        }
+        auto state = m_syncState;
+        state["base"] = merged;
+        state["hasRemote"] = true;
+        finishGitHubSync(saveGitHubState(state) ? tr("Notebook synced with GitHub.")
+                                              : tr("Uploaded, but could not save local sync settings."));
+    }, input);
+}
+
+void Backend::finishGitHubSync(const QString &status)
+{
+    m_gitHubTimeout.stop();
+    m_syncLock.reset();
+    m_loginActive = false;
+    m_loginCode.clear();
+    m_loginUrl.clear();
+    m_syncStatus = status;
+    emit githubSyncChanged();
+}

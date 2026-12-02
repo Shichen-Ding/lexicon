@@ -2,6 +2,7 @@
 
 #include <QGuiApplication>
 #include <QIcon>
+#include <QMouseEvent>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
@@ -10,6 +11,22 @@
 #include "backend.h"
 #include "theme.h"
 #include "translator.h"
+
+namespace {
+class ToolbarFocusDismissal final : public QObject {
+protected:
+    bool eventFilter(QObject *window, QEvent *event) override
+    {
+        if (event->type() == QEvent::MouseButtonPress) {
+            const auto *press = static_cast<QMouseEvent *>(event);
+            if (press->button() == Qt::LeftButton)
+                QMetaObject::invokeMethod(window, "dismissToolbarFocus",
+                                          Q_ARG(QVariant, QVariant(press->position())));
+        }
+        return false;
+    }
+};
+}
 
 int main(int argc, char *argv[])
 {
@@ -42,5 +59,7 @@ int main(int argc, char *argv[])
     if (engine.rootObjects().isEmpty())
         return 1;
 
+    ToolbarFocusDismissal dismissFocus;
+    engine.rootObjects().constFirst()->installEventFilter(&dismissFocus);
     return app.exec();
 }

@@ -13,8 +13,14 @@ HEADERS += \
 SOURCES += \
     src/main.cpp \
     src/backend.cpp \
+    src/githubsync.cpp \
     src/dictionary.cpp \
     src/theme.cpp \
     src/translator.cpp
 
 RESOURCES += src/resources.qrc
+
+win32 {
+    LIBS += -ladvapi32
+    msvc: QMAKE_CXXFLAGS += /utf-8
+}

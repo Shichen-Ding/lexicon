@@ -7,6 +7,7 @@
 #include <QSet>
 #include <QStringList>
 #include <QUrl>
+#include <algorithm>
 
 namespace {
 
@@ -22,11 +23,11 @@ QStringList strings(const QJsonValue &value)
     return out;
 }
 
-QStringList wordsOf(const QJsonValue &value)
+QStringList wordsOf(const QJsonValue &value, const QString &field = QStringLiteral("word"))
 {
     QStringList out;
     for (const QJsonValue &item : value.toArray()) {
-        const QString text = item.toObject().value("word").toString().trimmed();
+        const QString text = item.toObject().value(field).toString().trimmed();
         if (!text.isEmpty())
             out << text;
     }
@@ -156,6 +157,69 @@ QVariantList parseFreeDictionary(const QByteArray &body)
     return entries;
 }
 
+QString cambridgeSlug(const QString &word)
+{
+    return word.simplified().toLower().replace(' ', '-');
+}
+
+QVariantList parseCambridge(const QString &word, const QByteArray &body)
+{
+    const auto root = QJsonDocument::fromJson(body).object();
+    const QString headword = cambridgeSlug(root.value("word").toString());
+    if (headword.isEmpty() || headword != cambridgeSlug(word))
+        return {};
+
+    QStringList parts;
+    QHash<QString, QVariantList> senses;
+    for (const auto &value : root.value("definition").toArray()) {
+        const auto sense = value.toObject();
+        const QString definition = sense.value("text").toString().trimmed();
+        if (definition.isEmpty())
+            continue;
+        const QString part = sense.value("pos").toString().trimmed();
+        if (!senses.contains(part))
+            parts << part;
+        auto &rows = senses[part];
+        const auto existing = std::find_if(rows.begin(), rows.end(), [&definition](const auto &row) {
+            return row.toMap().value("definition") == definition;
+        });
+        const auto examples = wordsOf(sense.value("example"), "text");
+        if (existing == rows.end()) {
+            rows << QVariantMap{{"definition", definition}, {"examples", examples}};
+        } else {
+            auto row = existing->toMap();
+            auto merged = row.value("examples").toStringList() + examples;
+            merged.removeDuplicates();
+            row["examples"] = merged;
+            *existing = row;
+        }
+    }
+
+    const auto pronunciation = root.value("pronunciation").toArray();
+    const auto forms = wordsOf(root.value("verbs"), "text");
+    QVariantList entries;
+    for (const auto &part : parts) {
+        QStringList ipa;
+        for (const auto &value : pronunciation) {
+            const auto sound = value.toObject();
+            const auto labels = sound.value("pos").toString().split(',');
+            if (std::none_of(labels.cbegin(), labels.cend(), [&part](const QString &label) {
+                    return label.trimmed() == part;
+                }))
+                continue;
+            const auto text = sound.value("pron").toString().trimmed();
+            if (!text.isEmpty())
+                ipa << text;
+        }
+        ipa.removeDuplicates();
+        entries << QVariantMap{{"partOfSpeech", part}, {"pronunciations", ipa},
+                               {"forms", part == parts.constFirst() ? forms : QStringList{}},
+                               {"senses", senses.value(part)}, {"synonyms", QStringList{}},
+                               {"antonyms", QStringList{}}};
+    }
+    return entries;
+}
+
 QString partOfSpeechName(const QString &code)
 {
     if (code == "n")
@@ -233,6 +297,8 @@ QList<DictionarySource> sources()
          QStringLiteral("https://dictionaryapi.dev/")},
         {QStringLiteral("wordnet"), QStringLiteral("WordNet"),
          QStringLiteral("https://www.datamuse.com/api/")},
+        {QStringLiteral("cambridge"), QStringLiteral("Cambridge"),
+         QStringLiteral("https://dictionary.cambridge.org/")},
     };
 }
 
@@ -246,6 +312,11 @@ QString sourceName(const QString &id)
 
 QString url(const QString &source, const QString &word)
 {
+    if (source == "cambridge") {
+        const QString slug = cambridgeSlug(word);
+        return "https://dictionary-api.eliaschen.dev/api/dictionary/en/"
+            + QString::fromLatin1(QUrl::toPercentEncoding(slug));
+    }
     const QString encoded = QString::fromLatin1(QUrl::toPercentEncoding(word.trimmed()));
     if (source == "freedictionary")
         return "https://api.dictionaryapi.dev/api/v2/entries/en/" + encoded;
@@ -260,6 +331,8 @@ QVariantList parse(const QString &source, const QString &word, const QByteArray 
         return parseFreeDictionary(body);
     if (source == "wordnet")
         return parseDatamuse(word, body);
+    if (source == "cambridge")
+        return parseCambridge(word, body);
     return parseWiktionary(body);
 }
 

@@ -1,10 +1,39 @@
 <RCC>
     <qresource prefix="/">
         <file alias="Main.qml">Main.qml</file>
+        <file>HoverTip.qml</file>
+        <file>ClickCursor.qml</file>
+        <file>PageHeading.qml</file>
+        <file>WordMap.qml</file>
+        <file>WordGroups.js</file>
+        <file>Typography.js</file>
+        <file>icons/settings.svg</file>
+        <file>icons/edit.svg</file>
+        <file>icons/copy.svg</file>
+        <file>icons/check.svg</file>
+        <file>icons/trash.svg</file>
+        <file>icons/clear.svg</file>
+        <file>icons/search.svg</file>
+        <file>icons/chevron-down.svg</file>
+        <file>icons/chevron-right.svg</file>
+        <file>icons/sort-down.svg</file>
+        <file>icons/dictionary.svg</file>
+        <file>icons/dictionary-filled.svg</file>
+        <file>icons/wordbook.svg</file>
+        <file>icons/wordbook-filled.svg</file>
+        <file>icons/notepad.svg</file>
+        <file>icons/notepad-filled.svg</file>
         <file alias="SearchBar.qml">SearchBar.qml</file>
         <file alias="SourceBar.qml">SourceBar.qml</file>
         <file alias="ResultView.qml">ResultView.qml</file>
-        <file alias="HelpOverlay.qml">HelpOverlay.qml</file>
+        <file alias="SentenceNotes.qml">SentenceNotes.qml</file>
+        <file alias="Frequency.js">Frequency.js</file>
+        <file alias="FrequencyBadge.qml">FrequencyBadge.qml</file>
+        <file alias="NotebookView.qml">NotebookView.qml</file>
+        <file>ShortcutSettings.qml</file>
+        <file>WritingNotebook.qml</file>
+        <file>WritingFeedback.qml</file>
+        <file>StructuredExercise.qml</file>
         <file alias="i18n/en.json">i18n/en.json</file>
         <file alias="i18n/da.json">i18n/da.json</file>
         <file alias="i18n/de.json">i18n/de.json</file>
