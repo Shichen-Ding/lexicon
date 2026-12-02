@@ -33,7 +33,10 @@ jobs:
             & "$env:ProgramFiles/7-Zip/7z.exe" x $file "-o$target" -y -bso0
             if ($LASTEXITCODE) { throw "Could not extract $archive." }
           }
-          $qtBin = "$target/6.12.1/msvc2022_64/bin"
+          $qmake = Get-ChildItem -Path $target -Filter qmake.exe -File -Recurse | Select-Object -First 1
+          if (!$qmake) { throw "The extracted Qt package did not contain qmake.exe." }
+          $qtBin = $qmake.DirectoryName
+          Write-Host "Qt binaries: $qtBin"
           "[Paths]`nPrefix=.." | Set-Content "$qtBin/qt.conf"
           "$qtBin" >> $env:GITHUB_PATH
 
