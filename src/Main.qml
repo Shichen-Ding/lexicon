@@ -431,7 +431,7 @@ ApplicationWindow {
                         id: notebook
                         headingSearchGap: win.headingSearchGap
                         viewportHeight: scroll.availableHeight - (win.shortWindow ? 24 : 64)
-                        width: Math.min(720, page.width - 2 * win.pageMargin)
+                        width: Math.min(760, page.width - 2 * win.pageMargin)
                         x: (page.width - width) / 2
                         y: 8
                         visible: win.currentPage === "wordbook"

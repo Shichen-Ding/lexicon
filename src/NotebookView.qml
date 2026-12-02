@@ -12,7 +12,7 @@ Column {
     property real viewportHeight: 0
     property int headingSearchGap: 16
     readonly property bool compact: width < 490
-    readonly property int listWordSize: Typography.sectionLabelSize
+    readonly property int listWordSize: Typography.sectionLabelSize + 1
     readonly property color deleteColor: "#ff777e"
     signal lookupRequested(string word)
     signal cardRequested(real position)
@@ -43,7 +43,7 @@ Column {
 
     readonly property bool sortByRarity: order.currentIndex === 3
     readonly property int rarityNameInset: 24
-    readonly property int rarityHeadingHeight: 28
+    readonly property int rarityHeadingHeight: 31
     readonly property int raritySectionGap: 16
     readonly property int raritySectionCount: sortByRarity ? words.filter(item => item.sectionStart).length : 0
     property var foldedRarity: ({})
@@ -155,7 +155,7 @@ Column {
         : savedEntries
     readonly property bool sideBySide: !compact
     readonly property int wordListGap: 18
-    readonly property real wordListWidth: Math.min(170, width * 0.32)
+    readonly property real wordListWidth: Math.min(186, width * 0.32)
 
     readonly property var words: {
         const entries = matchingEntries.slice()
@@ -268,7 +268,7 @@ Column {
                 id: notebookSearch
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                Layout.preferredWidth: notebook.width * 0.44 * 5 / 6
+                Layout.preferredWidth: notebook.width * (notebook.compact ? 0.75 : 0.50)
                 Layout.maximumWidth: Layout.preferredWidth
                 Layout.preferredHeight: order.implicitHeight
                 font.pixelSize: Typography.scaled(notebook.listWordSize, backend.fontSizePercent)
@@ -334,7 +334,7 @@ Column {
                 onActivated: backend.wordbookSortOrder = currentIndex
                 visible: !notebook.compact
                 implicitWidth: Math.max(86, Math.ceil(widestLabel) + leftPadding + rightPadding)
-                implicitHeight: 36
+                implicitHeight: 40
                 padding: 6
                 readonly property int indicatorGap: 8
                 readonly property int leadingPadding: 14
@@ -832,8 +832,8 @@ Column {
         ListView {
             Layout.fillWidth: notebook.compact
             Layout.preferredWidth: notebook.wordListWidth
-            readonly property int resultHeight: notebook.searchPattern ? 90 : 44
-            Layout.preferredHeight: Math.min(notebook.compact ? (notebook.searchPattern ? 192 : 132) : 420,
+            readonly property int resultHeight: notebook.searchPattern ? 96 : 48
+            Layout.preferredHeight: Math.min(notebook.compact ? (notebook.searchPattern ? 208 : 144) : 448,
                 Math.max(contentHeight, notebook.visibleWordCount * resultHeight + notebook.raritySectionCount * notebook.rarityHeadingHeight
                     + Math.max(0, notebook.raritySectionCount - 1) * notebook.raritySectionGap
                     + (footerItem ? footerItem.height : 0)))
@@ -988,7 +988,7 @@ Column {
         Rectangle {
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignTop
-            implicitHeight: entryContent.implicitHeight + 24
+            implicitHeight: entryContent.implicitHeight + 28
             color: "#17171b"
             border.color: frequencyBadge.visible ? frequencyBadge.tagColor : "#2a2a33"
             border.width: frequencyBadge.visible ? 2 : 1
@@ -999,7 +999,7 @@ Column {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
-                anchors.margins: 12
+                anchors.margins: 14
                 spacing: 6
 
                 RowLayout {
@@ -1035,7 +1035,7 @@ Column {
                     text: notebook.entry ? notebook.entry.word : ""
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
-                    font.pixelSize: Typography.scaled(36, backend.fontSizePercent)
+                    font.pixelSize: Typography.scaled(39, backend.fontSizePercent)
                     font.weight: Font.DemiBold
                 }
 
@@ -1140,7 +1140,7 @@ Column {
                                 textFormat: Text.StyledText
                                 linkColor: theme.accent
                                 wrapMode: Text.Wrap
-                                font.pixelSize: Typography.scaled(16, backend.fontSizePercent)
+                                font.pixelSize: Typography.scaled(17, backend.fontSizePercent)
                                 onLinkActivated: (link) => notebook.openWord(decodeURIComponent(link))
                                 HoverHandler {
                                     cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
