@@ -996,7 +996,7 @@ Column {
                                 text: listRow.modelData.word
                                 color: wordItem.highlighted ? "#ffffff" : "#b8b8c4"
                                 font.pixelSize: Typography.scaled(notebook.listWordSize, backend.fontSizePercent, Window.window)
-                                font.bold: wordItem.highlighted
+                                font.weight: wordItem.highlighted ? Font.Medium : Font.Normal
                                 textFormat: Text.PlainText
                                 wrapMode: Text.Wrap
                             }
