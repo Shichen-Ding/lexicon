@@ -409,7 +409,14 @@ Column {
         standardButtons: Dialog.Close
 
         property int section: 0
-        readonly property var sections: [qsTr("Sync"), qsTr("Wordbook data"), qsTr("Shortcuts"), qsTr("Appearance"), qsTr("Model settings"), qsTr("Updates")]
+        readonly property var sections: [
+            { label: qsTr("Sync"), icon: "cloud" },
+            { label: qsTr("Data"), icon: "folder" },
+            { label: qsTr("Shortcuts"), icon: "keyboard" },
+            { label: qsTr("Appearance"), icon: "palette" },
+            { label: qsTr("Model settings"), icon: "robot" },
+            { label: qsTr("Updates") }
+        ]
         onSectionChanged: settingsPage.contentItem.contentY = 0
 
         contentItem: RowLayout {
@@ -431,9 +438,14 @@ Column {
                         ItemDelegate {
                             ClickCursor {}
                             required property int index
-                            required property string modelData
+                            required property var modelData
                             width: parent.width
-                            text: modelData
+                            text: modelData.label
+                            icon.source: modelData.icon ? "qrc:/icons/" + modelData.icon + ".svg" : ""
+                            icon.width: 17
+                            icon.height: 17
+                            spacing: 8
+                            leftPadding: modelData.icon ? padding : padding + icon.width + spacing
                             highlighted: index === settingsDialog.section
                             onClicked: settingsDialog.section = index
                         }
@@ -455,7 +467,7 @@ Column {
 
                     Label {
                         Layout.fillWidth: true
-                        text: settingsDialog.section === 0 ? qsTr("GitHub sync") : settingsDialog.sections[settingsDialog.section]
+                        text: settingsDialog.section === 0 ? qsTr("GitHub sync") : settingsDialog.sections[settingsDialog.section].label
                         font.pixelSize: Typography.scaled(19, backend.fontSizePercent, Window.window)
                         font.weight: Font.DemiBold
                         wrapMode: Text.Wrap

@@ -7,6 +7,11 @@
         <file>WordMap.qml</file>
         <file>WordGroups.js</file>
         <file>Typography.js</file>
+        <file>icons/cloud.svg</file>
+        <file>icons/folder.svg</file>
+        <file>icons/keyboard.svg</file>
+        <file>icons/palette.svg</file>
+        <file>icons/robot.svg</file>
         <file>icons/settings.svg</file>
         <file>icons/edit.svg</file>
         <file>icons/wand.svg</file>
