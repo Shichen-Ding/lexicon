@@ -260,20 +260,22 @@ Column {
         }
 
         RowLayout {
+            id: searchRow
             width: notebook.width
             visible: notebook.savedEntries.length > 0
-            spacing: 8
+            spacing: 6
+            readonly property int controlFontSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
 
             TextField {
                 id: notebookSearch
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                Layout.preferredWidth: notebook.width * (notebook.compact ? 0.75 : 0.50)
+                Layout.preferredWidth: notebook.width * (notebook.compact ? 0.65 : 0.42)
                 Layout.maximumWidth: Layout.preferredWidth
                 Layout.preferredHeight: order.implicitHeight
-                font.pixelSize: Typography.scaled(notebook.listWordSize, backend.fontSizePercent, Window.window)
-                topPadding: 5
-                bottomPadding: 5
+                font.pixelSize: searchRow.controlFontSize
+                topPadding: 4
+                bottomPadding: 4
                 leftPadding: searchIcon.width + 12
                 rightPadding: clearNotebookSearch.visible ? clearNotebookSearch.width + 4 : 8
                 placeholderText: qsTr("Search")
@@ -285,8 +287,8 @@ Column {
                     anchors.left: parent.left
                     anchors.leftMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 16
-                    height: 16
+                    width: 14
+                    height: 14
                     source: "qrc:/icons/search.svg"
                 }
 
@@ -323,7 +325,7 @@ Column {
             Label {
                 visible: !notebook.compact
                 text: qsTr("Sort by")
-                font.pixelSize: Typography.scaled(notebook.listWordSize, backend.fontSizePercent, Window.window)
+                font.pixelSize: searchRow.controlFontSize
                 Layout.rightMargin: 7
             }
 
@@ -333,15 +335,15 @@ Column {
                 currentIndex: backend.wordbookSortOrder
                 onActivated: backend.wordbookSortOrder = currentIndex
                 visible: !notebook.compact
-                implicitWidth: Math.max(86, Math.ceil(widestLabel) + leftPadding + rightPadding)
-                implicitHeight: 40
-                padding: 6
-                readonly property int indicatorGap: 8
-                readonly property int leadingPadding: 14
-                readonly property int indicatorInset: 12
+                implicitWidth: Math.max(76, Math.ceil(widestLabel) + leftPadding + rightPadding)
+                implicitHeight: 34
+                padding: 4
+                readonly property int indicatorGap: 6
+                readonly property int leadingPadding: 11
+                readonly property int indicatorInset: 10
                 leftPadding: mirrored ? indicatorInset + indicator.width + indicatorGap : leadingPadding
                 rightPadding: mirrored ? leadingPadding : indicatorInset + indicator.width + indicatorGap
-                font.pixelSize: Typography.scaled(notebook.listWordSize, backend.fontSizePercent, Window.window)
+                font.pixelSize: searchRow.controlFontSize
                 model: [qsTr("Recently"), qsTr("Date"), qsTr("A-Z"), qsTr("Rarity")]
                 Accessible.name: qsTr("Sort words")
 
