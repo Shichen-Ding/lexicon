@@ -480,6 +480,8 @@ ApplicationWindow {
 
                     RowLayout {
                         id: dictionarySearchRow
+                        // The suggestions extend below this row and cover the source buttons.
+                        z: 1
                         width: parent.width
                         spacing: 8
 
