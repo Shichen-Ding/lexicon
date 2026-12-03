@@ -209,6 +209,9 @@ Column {
                                 textFormat: Text.StyledText
                                 linkColor: root.accent
                                 onLinkActivated: (link) => root.wordLinkActivated(decodeURIComponent(link))
+                                WordLinkPreview {
+                                    link: parent.hoveredLink
+                                }
                                 HoverHandler {
                                     cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
                                 }

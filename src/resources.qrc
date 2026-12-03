@@ -2,6 +2,7 @@
     <qresource prefix="/">
         <file alias="Main.qml">Main.qml</file>
         <file>HoverTip.qml</file>
+        <file>WordLinkPreview.qml</file>
         <file>ClickCursor.qml</file>
         <file>PageHeading.qml</file>
         <file>WordMap.qml</file>

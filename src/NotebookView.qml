@@ -1212,6 +1212,9 @@ Column {
                                     wrapMode: Text.Wrap
                                     font.pixelSize: Typography.scaled(17, backend.fontSizePercent, Window.window)
                                     onLinkActivated: (link) => notebook.openWord(decodeURIComponent(link))
+                                    WordLinkPreview {
+                                        link: parent.hoveredLink
+                                    }
                                     HoverHandler {
                                         cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
                                     }

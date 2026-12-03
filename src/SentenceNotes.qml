@@ -175,6 +175,9 @@ Column {
                     linkColor: theme.accent
                     onLinkActivated: (link) => notes.wordLinkActivated(decodeURIComponent(link))
 
+                    WordLinkPreview {
+                        link: sentenceText.hoveredLink
+                    }
                     HoverHandler {
                         cursorShape: sentenceText.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
                     }
