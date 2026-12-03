@@ -35,6 +35,8 @@ ApplicationWindow {
     readonly property int pageTop: headerMargin + mastheadHeight + pageGap
 
     property string currentPage: "dictionary"
+    readonly property bool recentPage: currentPage === "dictionary" && backend.status === "idle"
+    readonly property bool usesPanelScrolling: currentPage === "wordbook" || recentPage
     property color accentColor: theme.accent
     property color textPrimary: "#e9e9ec"
     property color textSecondary: "#9898a2"
@@ -399,7 +401,7 @@ ApplicationWindow {
                 Binding {
                     target: scroll.contentItem
                     property: "interactive"
-                    when: win.currentPage === "wordbook"
+                    when: win.usesPanelScrolling
                     value: false
                 }
                 ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
@@ -409,8 +411,7 @@ ApplicationWindow {
                     anchors.top: scroll.top
                     anchors.bottom: scroll.bottom
                     anchors.right: scroll.right
-                    policy: win.currentPage === "wordbook"
-                        || (win.currentPage === "dictionary" && backend.status === "idle")
+                    policy: win.usesPanelScrolling
                         ? ScrollBar.AlwaysOff : ScrollBar.AsNeeded
                     minimumSize: 0.07
                     implicitWidth: 16
@@ -432,7 +433,7 @@ ApplicationWindow {
                 Item {
                     id: page
                     width: scroll.availableWidth
-                    height: win.currentPage === "wordbook" ? scroll.availableHeight
+                    height: win.usesPanelScrolling ? scroll.availableHeight
                         : (win.currentPage === "notepad" ? writingNotebook.height
                            : win.currentPage === "wordmap" ? wordMap.height : contentColumn.height)
                           + (win.shortWindow ? 24 : 64)
@@ -483,8 +484,6 @@ ApplicationWindow {
                         spacing: 24
                         visible: win.currentPage === "dictionary"
 
-                        // Before the first search: one sentence and what was
-                        // looked up before.
                         Column {
                             width: parent.width
                             spacing: 18
@@ -526,38 +525,50 @@ ApplicationWindow {
                                     }
                                 }
 
-                                Flow {
+                                ScrollView {
+                                    id: recentLookups
                                     width: parent.width
-                                    spacing: 8
+                                    height: Math.max(0, page.height - contentColumn.y - y - 10)
+                                    contentWidth: availableWidth
+                                    contentHeight: recentEntries.implicitHeight
+                                    clip: true
+                                    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                                    ScrollBar.vertical.policy: ScrollBar.AlwaysOff
 
-                                    Repeater {
-                                        model: backend.history
+                                    Flow {
+                                        id: recentEntries
+                                        width: recentLookups.availableWidth
+                                        spacing: 8
 
-                                        delegate: Rectangle {
-                                            width: Math.min(parent.width, wordText.implicitWidth + 24)
-                                            height: 30
-                                            radius: Math.min(6, theme.radius)
-                                            color: wordMouse.containsMouse ? "#202028" : win.surfaceColor
-                                            border.width: 1
-                                            border.color: win.lineColor
+                                        Repeater {
+                                            model: backend.history
 
-                                            Text {
-                                                id: wordText
-                                                width: parent.width - 24
-                                                anchors.centerIn: parent
-                                                elide: Text.ElideRight
-                                                textFormat: Text.PlainText
-                                                text: modelData
-                                                color: win.textSecondary
-                                                font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
-                                            }
+                                            delegate: Rectangle {
+                                                width: Math.min(parent.width, wordText.implicitWidth + 24)
+                                                height: 30
+                                                radius: Math.min(6, theme.radius)
+                                                color: wordMouse.containsMouse ? "#202028" : win.surfaceColor
+                                                border.width: 1
+                                                border.color: win.lineColor
 
-                                            MouseArea {
-                                                id: wordMouse
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: win.lookup(modelData)
+                                                Text {
+                                                    id: wordText
+                                                    width: parent.width - 24
+                                                    anchors.centerIn: parent
+                                                    elide: Text.ElideRight
+                                                    textFormat: Text.PlainText
+                                                    text: modelData
+                                                    color: win.textSecondary
+                                                    font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
+                                                }
+
+                                                MouseArea {
+                                                    id: wordMouse
+                                                    anchors.fill: parent
+                                                    hoverEnabled: true
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: win.lookup(modelData)
+                                                }
                                             }
                                         }
                                     }
