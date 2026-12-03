@@ -409,7 +409,9 @@ ApplicationWindow {
                     anchors.top: scroll.top
                     anchors.bottom: scroll.bottom
                     anchors.right: scroll.right
-                    policy: win.currentPage === "wordbook" ? ScrollBar.AlwaysOff : ScrollBar.AsNeeded
+                    policy: win.currentPage === "wordbook"
+                        || (win.currentPage === "dictionary" && backend.status === "idle")
+                        ? ScrollBar.AlwaysOff : ScrollBar.AsNeeded
                     minimumSize: 0.07
                     implicitWidth: 16
                     padding: 3
