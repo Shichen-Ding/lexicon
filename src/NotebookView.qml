@@ -1214,8 +1214,10 @@ Column {
                                     onLinkActivated: (link) => notebook.openWord(decodeURIComponent(link))
                                     WordLinkPreview {
                                         link: parent.hoveredLink
+                                        hoverPosition: wordLinkHover.point.position
                                     }
                                     HoverHandler {
+                                        id: wordLinkHover
                                         cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
                                     }
                                 }

@@ -177,8 +177,10 @@ Column {
 
                     WordLinkPreview {
                         link: sentenceText.hoveredLink
+                        hoverPosition: wordLinkHover.point.position
                     }
                     HoverHandler {
+                        id: wordLinkHover
                         cursorShape: sentenceText.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
                     }
                     color: "#f4e6c9"

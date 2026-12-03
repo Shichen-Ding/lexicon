@@ -4,8 +4,12 @@ import QtQuick.Controls
 HoverTip {
     id: preview
     required property string link
+    required property point hoverPosition
     visible: text.length > 0
     width: Math.min(300, implicitWidth)
+    margins: 8
+    x: hoverPosition.x - width / 2
+    y: hoverPosition.y - height - 12
 
     text: {
         if (!link)
