@@ -1055,7 +1055,7 @@ Column {
                 anchors.margins: 14
                 clip: true
                 contentWidth: availableWidth
-                contentHeight: entryContent.implicitHeight + 2 * entryContent.padding
+                contentHeight: entryContent.implicitHeight + 2 * entryContent.contentInset
                 ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
                 ScrollBar.vertical.policy: ScrollBar.AsNeeded
                 readonly property string displayedWord: notebook.entry?.word ?? ""
@@ -1066,10 +1066,10 @@ Column {
 
                 Column {
                     id: entryContent
-                    readonly property int padding: 6
-                    width: Math.max(0, cardScroll.availableWidth - 2 * padding)
-                    x: padding
-                    y: padding
+                    readonly property int contentInset: 6
+                    width: Math.max(0, cardScroll.availableWidth - 2 * contentInset)
+                    x: contentInset
+                    y: contentInset
                     spacing: 6
 
                     RowLayout {
