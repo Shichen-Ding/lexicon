@@ -840,13 +840,37 @@ ApplicationWindow {
                                     wrapMode: Text.Wrap
                                 }
 
-                                Text {
+                                SentenceNotes {
+                                    id: aiDefinitionNotes
                                     width: parent.width
-                                    text: win.sentenceFallback
-                                    textFormat: Text.PlainText
-                                    color: win.textPrimary
-                                    font.pixelSize: Typography.scaled(16, backend.fontSizePercent, Window.window)
-                                    wrapMode: Text.Wrap
+                                    word: backend.word
+                                    definition: win.sentenceFallback
+                                    onDefinitionChanged: originalSentence = null
+                                    addBesideDefinition: true
+                                    wordsBySentence: notebook.wordsBySentence
+                                    linkTargets: notebook.linkTargets
+                                    linkSignature: notebook.linkSignature
+                                    onWordLinkActivated: (word) => linkedWordDrawer.showWord(word)
+                                    sentences: backend.dictionarySenses.find(sense =>
+                                        !sense.partOfSpeech && sense.definition === definition)?.sentences ?? []
+
+                                    definitionContent: Text {
+                                        text: aiDefinitionNotes.linkedDefinition(aiDefinitionNotes.definition)
+                                        textFormat: Text.StyledText
+                                        linkColor: win.accentColor
+                                        color: win.textPrimary
+                                        font.pixelSize: Typography.scaled(16, backend.fontSizePercent, Window.window)
+                                        wrapMode: Text.Wrap
+                                        onLinkActivated: (link) => linkedWordDrawer.showWord(decodeURIComponent(link))
+                                        WordLinkPreview {
+                                            link: parent.hoveredLink
+                                            hoverPosition: aiDefinitionHover.point.position
+                                        }
+                                        HoverHandler {
+                                            id: aiDefinitionHover
+                                            cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                        }
+                                    }
                                 }
                             }
 
