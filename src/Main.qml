@@ -35,7 +35,11 @@ ApplicationWindow {
     readonly property int pageTop: headerMargin + mastheadHeight + pageGap
 
     property string currentPage: "dictionary"
-    readonly property bool recentPage: currentPage === "dictionary" && backend.status === "idle"
+    property bool sentenceMode: false
+    property bool analyzingSentence: false
+    property var sentenceTerms: []
+    property string sentenceError: ""
+    readonly property bool recentPage: currentPage === "dictionary" && !sentenceMode && backend.status === "idle"
     readonly property bool usesPanelScrolling: currentPage === "wordbook" || recentPage
     property color accentColor: theme.accent
     property color textPrimary: "#e9e9ec"
@@ -176,17 +180,52 @@ ApplicationWindow {
         }
     }
 
+    function setSentenceMode(active) {
+        sentenceMode = active
+        backend.clearSuggestions()
+        scroll.contentItem.contentY = 0
+        if (active)
+            sentenceInput.forceActiveFocus()
+        else
+            search.focusField()
+    }
+
+    function analyzeSentence() {
+        const provider = notebook.modelSettings
+        if (!provider.modelReady())
+            return
+        analyzingSentence = true
+        sentenceError = ""
+        sentenceTerms = []
+        scroll.contentItem.contentY = 0
+        backend.analyzeSentence(sentenceInput.text, provider.provider.endpoint,
+                                provider.provider.model, provider.apiKey)
+    }
+
+    Connections {
+        target: backend
+        function onSentenceAnalyzed(items, error) {
+            win.analyzingSentence = false
+            win.sentenceTerms = items
+            win.sentenceError = error
+        }
+    }
+
     function lookup(word, source) {
         word = (word || "").trim()
         if (word.length === 0)
             return
         currentPage = "dictionary"
+        sentenceMode = false
         search.setText(word)
         backend.search(word, source || "")
     }
 
     function dismissToolbarFocus(position) {
-        if (currentPage === "dictionary")
+        if (currentPage === "dictionary" && sentenceMode) {
+            if (sentenceInput.activeFocus && !sentenceField.contains(sentenceField.mapFromItem(null, position)))
+                sentenceInput.focus = false
+        } else if (currentPage === "dictionary")
             search.releaseFocusAt(null, position)
         else if (currentPage === "wordbook")
             notebook.releaseToolbarFocusAt(null, position)
@@ -194,7 +233,10 @@ ApplicationWindow {
 
     function focusSearch() {
         currentPage = "dictionary"
-        search.focusField()
+        if (sentenceMode)
+            sentenceInput.forceActiveFocus()
+        else
+            search.focusField()
     }
 
     function chooseSource(index) {
@@ -416,27 +458,86 @@ ApplicationWindow {
                         title: qsTr("Dictionary")
                     }
 
-                    SearchBar {
-                        id: search
+                    RowLayout {
+                        id: dictionarySearchRow
                         width: parent.width
-                        z: 10
-                        visible: win.currentPage === "dictionary"
-                        compact: win.compact
-                        maximumSuggestionsHeight: win.height - win.pageTop - y - height - 12
-                        foreground: win.textPrimary
-                        hint: win.textSecondary
-                        surface: win.surfaceColor
-                        line: win.lineColor
-                        onSearchRequested: (word) => win.lookup(word)
-                        onSearchCleared: {
-                            backend.search("")
-                            scroll.contentItem.contentY = 0
+                        spacing: 8
+
+                        SearchBar {
+                            id: search
+                            Layout.fillWidth: true
+                            z: 10
+                            visible: !win.sentenceMode
+                            compact: win.compact
+                            maximumSuggestionsHeight: win.height - win.pageTop - dictionarySearchRow.y - y - height - 12
+                            foreground: win.textPrimary
+                            hint: win.textSecondary
+                            surface: win.surfaceColor
+                            line: win.lineColor
+                            onSearchRequested: (word) => win.lookup(word)
+                            onSearchCleared: {
+                                backend.search("")
+                                scroll.contentItem.contentY = 0
+                            }
                         }
+
+                        ScrollView {
+                            id: sentenceField
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: win.shortWindow ? 56 : 76
+                            visible: win.sentenceMode
+                            clip: true
+                            contentWidth: availableWidth
+                            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                            background: Rectangle {
+                                color: win.surfaceColor
+                                radius: Math.min(12, theme.radius)
+                                border.color: sentenceInput.activeFocus ? win.accentColor : win.lineColor
+                            }
+
+                            TextArea {
+                                id: sentenceInput
+                                placeholderText: qsTr("Paste a sentence to analyze")
+                                Accessible.name: qsTr("Sentence to analyze")
+                                wrapMode: TextEdit.Wrap
+                                readOnly: win.analyzingSentence
+                                onTextChanged: {
+                                    win.sentenceTerms = []
+                                    win.sentenceError = ""
+                                }
+                            }
+                        }
+
+                        ToolButton {
+                            id: sentenceToggle
+                            ClickCursor {}
+                            Layout.alignment: Qt.AlignTop
+                            checkable: true
+                            checked: win.sentenceMode
+                            icon.source: "qrc:/icons/sparkle.svg"
+                            icon.color: checked ? win.accentColor : win.textSecondary
+                            icon.width: 21
+                            icon.height: 21
+                            Accessible.name: qsTr("AI sentence search")
+                            HoverTip {
+                                text: parent.Accessible.name
+                                visible: parent.hovered
+                            }
+                            onClicked: win.setSentenceMode(checked)
+                        }
+                    }
+
+                    Button {
+                        visible: win.sentenceMode
+                        ClickCursor {}
+                        text: win.analyzingSentence ? qsTr("Analyzing…") : qsTr("Analyze sentence")
+                        enabled: !notebook.modelSettings.busy && sentenceInput.text.trim().length > 0
+                        onClicked: win.analyzeSentence()
                     }
 
                     SourceBar {
                         width: parent.width
-                        visible: win.currentPage === "dictionary"
+                        visible: !win.sentenceMode
                         hint: win.textSecondary
                         line: win.lineColor
                     }
@@ -489,7 +590,8 @@ ApplicationWindow {
                     width: scroll.availableWidth
                     height: win.usesPanelScrolling ? scroll.availableHeight
                         : (win.currentPage === "notepad" ? writingNotebook.height
-                           : win.currentPage === "wordmap" ? wordMap.height : contentColumn.height)
+                           : win.currentPage === "wordmap" ? wordMap.height
+                           : win.sentenceMode ? analysisResults.height : contentColumn.height)
                           + (win.shortWindow ? 24 : 64)
 
                     NotebookView {
@@ -532,12 +634,64 @@ ApplicationWindow {
                     }
 
                     Column {
+                        id: analysisResults
+                        width: Math.min(720, page.width - 2 * win.pageMargin)
+                        x: (page.width - width) / 2
+                        y: 8
+                        spacing: 8
+                        visible: win.currentPage === "dictionary" && win.sentenceMode
+
+                        Label {
+                            width: parent.width
+                            visible: text.length > 0
+                            text: win.sentenceError
+                            color: "#ff9ba0"
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                        }
+
+                        Repeater {
+                            model: win.sentenceTerms
+
+                            ItemDelegate {
+                                id: termRow
+                                required property var modelData
+                                width: analysisResults.width
+                                Accessible.name: modelData.term
+                                ClickCursor {}
+                                onClicked: win.lookup(modelData.term)
+
+                                contentItem: Column {
+                                    spacing: 4
+
+                                    Label {
+                                        width: parent.width
+                                        text: termRow.modelData.term
+                                        color: win.accentColor
+                                        textFormat: Text.PlainText
+                                        wrapMode: Text.Wrap
+                                        font.weight: Font.DemiBold
+                                    }
+
+                                    Label {
+                                        width: parent.width
+                                        text: termRow.modelData.meaning
+                                        color: win.textSecondary
+                                        textFormat: Text.PlainText
+                                        wrapMode: Text.Wrap
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Column {
                         id: contentColumn
                         width: Math.min(720, page.width - 2 * win.pageMargin)
                         x: (page.width - width) / 2
                         y: 8
                         spacing: 24
-                        visible: win.currentPage === "dictionary"
+                        visible: win.currentPage === "dictionary" && !win.sentenceMode
 
                         Column {
                             width: parent.width

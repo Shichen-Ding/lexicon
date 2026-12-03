@@ -127,6 +127,8 @@ public:
     Q_INVOKABLE void saveWritingProvider(const QString &endpoint, const QString &model);
     Q_INVOKABLE void loadWritingKey(const QString &endpoint);
     Q_INVOKABLE void saveWritingKey(const QString &endpoint, const QString &key);
+    Q_INVOKABLE void analyzeSentence(const QString &sentence, const QString &endpoint,
+                                     const QString &model, const QString &apiKey);
     Q_INVOKABLE void refineDefinition(int id, const QString &word, const QString &partOfSpeech,
                                       const QString &originalDefinition, const QString &displayedDefinition,
                                       const QString &source, const QString &endpoint,
@@ -171,6 +173,7 @@ signals:
     void dictionarySensesChanged();
     void savedRecordsChanged();
     void refiningWritingChanged();
+    void sentenceAnalyzed(const QVariantList &items, const QString &error);
     void definitionRefined(int id, const QString &error);
     void writingExerciseGenerated(const QVariantMap &exercise, const QString &error);
     void writingExerciseReviewed(const QString &id, const QVariantMap &review, const QString &error);
@@ -203,6 +206,7 @@ private:
     void lookInOtherDictionaries(const QString &word);
     void showMissing(const QString &word);
     void trySpellingCorrection(const QString &word);
+    void verifySpellingCandidates(const QString &word, QStringList candidates, quint64 request);
     void applyAnswer(QNetworkReply *reply, quint64 request, const QString &word);
     void setStatus(const QString &status);
     void setSuggestions(const QStringList &suggestions);
