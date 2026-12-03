@@ -147,9 +147,7 @@ QString originalSenseDefinition(const QVariantMap &sense)
 
 bool isDictionaryOnly(const QVariantMap &sense)
 {
-    // Older builds saved AI rewrites with empty sentences directly in Wordbook.
-    return sense.contains("originalDefinition") && !sense.value("recorded").toBool()
-        && sense.value("sentences").toStringList().isEmpty();
+    return sense.contains("originalDefinition") && sense.value("sentences").toStringList().isEmpty();
 }
 
 void storeNotebookSenses(QVariantList &entries, qsizetype index, QVariantMap entry,
@@ -1287,8 +1285,6 @@ bool Backend::saveRefinedDefinition(const QString &word, const QString &partOfSp
                                       {"partOfSpeech", partOfSpeech}, {"sentences", QStringList{}}});
         } else {
             auto sense = match->toMap();
-            if (!isDictionaryOnly(sense) && sense.value("sentences").toStringList().isEmpty())
-                sense["recorded"] = true;
             sense["originalDefinition"] = original;
             sense["definition"] = definition;
             *match = sense;
@@ -1471,11 +1467,16 @@ bool Backend::writeSentence(const QString &word, const QString &partOfSpeech,
         } else if (source.isEmpty() || entry.value("source") == source) {
             return true;
         }
-        if (sense.contains("originalDefinition") && sentences.isEmpty())
-            sense["recorded"] = true;
-        sense["sentences"] = sentences;
-        senses[index] = sense;
-        storeNotebookSenses(updated, entryIndex, entry, senses, source);
+        if (sentences.isEmpty() && !sense.contains("originalDefinition")) {
+            senses.removeAt(index);
+        } else {
+            sense["sentences"] = sentences;
+            senses[index] = sense;
+        }
+        if (senses.isEmpty())
+            updated.removeAt(entryIndex);
+        else
+            storeNotebookSenses(updated, entryIndex, entry, senses, source);
         return true;
     });
 }
@@ -1546,13 +1547,10 @@ bool Backend::importNotebook(const QUrl &source)
                     if (!sentences.contains(sentence))
                         sentences.append(sentence);
                 }
-                const bool recorded = !isDictionaryOnly(sense) || !isDictionaryOnly(incomingSense);
                 if (!sense.contains("originalDefinition") && incomingSense.contains("originalDefinition")) {
                     sense["originalDefinition"] = incomingSense.value("originalDefinition");
                     sense["definition"] = incomingSense.value("definition");
                 }
-                if (sense.contains("originalDefinition") && recorded && sentences.isEmpty())
-                    sense["recorded"] = true;
                 sense["sentences"] = sentences;
                 *match = sense;
             }
@@ -1651,7 +1649,7 @@ void Backend::setSavedRecords(const QVariantList &records)
         const auto senses = entry.value("senses").toList();
         QVariantList recorded;
         for (const auto &sense : senses) {
-            if (!isDictionaryOnly(sense.toMap()))
+            if (!sense.toMap().value("sentences").toStringList().isEmpty())
                 recorded.append(sense);
         }
         if (recorded.size() == senses.size()) {

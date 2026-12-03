@@ -528,7 +528,7 @@ private slots:
         QCOMPARE(reopened.source(), QString("wiktionary"));
     }
 
-    void deletingSentencesKeepsTheSavedMeaning()
+    void deletingLastSentenceRemovesOnlyItsMeaning()
     {
         QTemporaryDir dir;
         Backend first(dir.path());
@@ -540,15 +540,25 @@ private slots:
         auto sense = entry.value("senses").toList().first().toMap();
         QCOMPARE(sense.value("sentences").toStringList(), QStringList({"The bank was muddy."}));
         QVERIFY(!first.reviseSentence("bank", "noun", "A river edge", "The bank was muddy.", " "));
+        QVERIFY(first.saveSentence("bank", "noun", "A financial institution", "She went to the bank."));
         QVERIFY(second.deleteSentence("bank", "noun", "A river edge", "The bank was muddy."));
 
         Backend reopened(dir.path());
         QCOMPARE(reopened.notebook().size(), 1);
         entry = reopened.notebook().first().toMap();
         QCOMPARE(entry.value("source").toString(), QString("cambridge"));
-        sense = entry.value("senses").toList().first().toMap();
-        QCOMPARE(sense.value("definition").toString(), QString("A river edge"));
-        QVERIFY(sense.value("sentences").toStringList().isEmpty());
+        const auto senses = entry.value("senses").toList();
+        QCOMPARE(senses.size(), 1);
+        QCOMPARE(senses.first().toMap().value("definition").toString(), QString("A financial institution"));
+        QVERIFY(reopened.deleteSentence("bank", "noun", "A financial institution", "She went to the bank."));
+        QVERIFY(reopened.notebook().isEmpty());
+
+        QFile legacy(dir.filePath("notebook.json"));
+        QVERIFY(legacy.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        QVERIFY(legacy.write(R"([{"word":"bank","senses":[{"definition":"A river edge","partOfSpeech":"noun","sentences":[]}]}])") > 0);
+        legacy.close();
+        Backend oldData(dir.path());
+        QVERIFY(oldData.notebook().isEmpty());
     }
 
     void writingRefinementSendsOnlyDraftAndHeadwords()
