@@ -16,7 +16,6 @@ Column {
     readonly property int listWordSize: Typography.sectionLabelSize + 1
     readonly property color deleteColor: "#ff777e"
     signal lookupRequested(string word)
-    signal cardRequested(real position)
 
     property alias modelSettings: modelSettings
     readonly property bool settingsOpen: settingsDialog.visible
@@ -32,7 +31,11 @@ Column {
         if (!matchingEntries.some(entry => entry.word === word))
             notebookSearch.clear()
         selectedWord = word
-        Qt.callLater(() => notebook.cardRequested(entryContent.mapToItem(notebook.parent, 0, 0).y))
+        Qt.callLater(() => {
+            const index = notebook.listRows.findIndex(row => row.word === word)
+            if (index >= 0)
+                wordList.positionViewAtIndex(index, ListView.Contain)
+        })
     }
 
     function openSettings(section) {
@@ -385,7 +388,7 @@ Column {
 
     Item {
         width: notebook.width
-        height: Math.max(108, notebook.viewportHeight - y)
+        height: Math.max(0, notebook.viewportHeight - y)
         visible: notebook.savedEntries.length === 0
 
         Column {
@@ -869,22 +872,28 @@ Column {
     }
 
     GridLayout {
+        id: wordPanels
         width: notebook.width
+        height: Math.max(0, notebook.viewportHeight - y
+            - (wordFormsStatus.visible ? wordFormsStatus.height + notebook.spacing : 0))
         columns: notebook.sideBySide ? 2 : 1
         visible: notebook.entry !== null
         columnSpacing: notebook.wordListGap
         rowSpacing: 12
 
         ListView {
+            id: wordList
+            Layout.fillHeight: notebook.sideBySide
             Layout.fillWidth: notebook.compact
             Layout.preferredWidth: notebook.wordListWidth
             readonly property int resultHeight: notebook.searchPattern ? 96 : 48
-            Layout.preferredHeight: Math.min(notebook.compact ? (notebook.searchPattern ? 208 : 144) : 448,
+            Layout.preferredHeight: Math.min(notebook.compact ? wordPanels.height * 0.38 : wordPanels.height,
                 Math.max(contentHeight, notebook.visibleWordCount * resultHeight + notebook.raritySectionCount * notebook.rarityHeadingHeight
                     + Math.max(0, notebook.raritySectionCount - 1) * notebook.raritySectionGap
                     + (footerItem ? footerItem.height : 0)))
             Layout.alignment: Qt.AlignTop
             clip: true
+            boundsBehavior: Flickable.StopAtBounds
             model: notebook.listRows
             ScrollBar.vertical: ScrollBar {}
 
@@ -1033,188 +1042,203 @@ Column {
 
         Rectangle {
             Layout.fillWidth: true
+            Layout.fillHeight: true
             Layout.alignment: Qt.AlignTop
-            implicitHeight: entryContent.implicitHeight + 28
             color: "#17171b"
             border.color: frequencyBadge.visible ? frequencyBadge.tagColor : "#2a2a33"
             border.width: frequencyBadge.visible ? 2 : 1
             radius: Math.min(8, theme.radius)
 
-            Column {
-                id: entryContent
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.margins: 14
-                spacing: 6
-
-                RowLayout {
-                    width: parent.width
-                    visible: frequencyBadge.visible || encounteredDate.text.length > 0
-                    spacing: 8
-
-                    FrequencyBadge {
-                        id: frequencyBadge
-                        word: notebook.visible && notebook.entry ? notebook.entry.word : ""
-                    }
-
-                    Label {
-                        id: encounteredDate
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                        text: notebook.entry ? notebook.dateLabel(notebook.entry.created, qsTr("Encountered %1")) : ""
-                        horizontalAlignment: Text.AlignRight
-                        wrapMode: Text.Wrap
-                        opacity: 0.72
-                        font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
-
-                        HoverHandler { id: encounteredHover }
-                        HoverTip {
-                            text: notebook.entry ? notebook.dateLabel(notebook.entry.updated, qsTr("Updated %1")) : ""
-                            visible: encounteredHover.hovered && text.length > 0
-                        }
-                    }
+            ScrollView {
+                id: cardScroll
+                anchors.fill: parent
+                anchors.margins: 2
+                clip: true
+                contentWidth: availableWidth
+                contentHeight: entryContent.implicitHeight + 28
+                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                ScrollBar.vertical.policy: ScrollBar.AsNeeded
+                readonly property string displayedWord: notebook.entry?.word ?? ""
+                onDisplayedWordChanged: {
+                    if (contentItem)
+                        contentItem.contentY = 0
                 }
 
-                Label {
-                    width: parent.width
-                    text: notebook.entry ? notebook.entry.word : ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    font.pixelSize: Typography.scaled(39, backend.fontSizePercent, Window.window)
-                    font.weight: Font.DemiBold
-                }
+                Column {
+                    id: entryContent
+                    width: Math.max(0, cardScroll.availableWidth - 28)
+                    x: 14
+                    y: 14
+                    spacing: 6
 
-                Component {
-                    id: wordActions
-
-                    Flow {
-                        spacing: 4
-
-                        ToolButton {
-                            ClickCursor {}
-                            text: qsTr("Look up")
-                            font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
-                            horizontalPadding: 7
-                            onClicked: notebook.lookupRequested(notebook.entry.word)
-                        }
-
-                        ToolButton {
-                            ClickCursor {}
-                            Material.foreground: notebook.deleteColor
-                            text: qsTr("Delete")
-                            font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
-                            horizontalPadding: 7
-                            onClicked: deleteDialog.showFor(notebook.entry.word)
-                        }
-                    }
-                }
-
-                Loader {
-                    width: parent.width
-                    active: !!notebook.entry && !(notebook.entry.senses || []).length
-                    visible: active
-                    sourceComponent: wordActions
-                }
-
-                Repeater {
-                    model: notebook.entry ? notebook.entry.senses : []
-                    delegate: ColumnLayout {
-                        id: meaning
-                        required property var modelData
-                        required property int index
+                    RowLayout {
                         width: parent.width
-                        spacing: 6
+                        visible: frequencyBadge.visible || encounteredDate.text.length > 0
+                        spacing: 8
 
-                        Rectangle {
-                            visible: meaning.index > 0
-                            Layout.fillWidth: true
-                            Layout.topMargin: 4
-                            Layout.bottomMargin: 4
-                            implicitHeight: 1
-                            color: "#34343c"
+                        FrequencyBadge {
+                            id: frequencyBadge
+                            word: notebook.visible && notebook.entry ? notebook.entry.word : ""
                         }
 
                         Label {
+                            id: encounteredDate
                             Layout.fillWidth: true
-                            visible: text.length > 0
-                            text: meaning.modelData.partOfSpeech
-                            textFormat: Text.PlainText
-                            color: theme.accent
+                            Layout.minimumWidth: 0
+                            text: notebook.entry ? notebook.dateLabel(notebook.entry.created, qsTr("Encountered %1")) : ""
+                            horizontalAlignment: Text.AlignRight
+                            wrapMode: Text.Wrap
+                            opacity: 0.72
+                            font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
+
+                            HoverHandler { id: encounteredHover }
+                            HoverTip {
+                                text: notebook.entry ? notebook.dateLabel(notebook.entry.updated, qsTr("Updated %1")) : ""
+                                visible: encounteredHover.hovered && text.length > 0
+                            }
                         }
+                    }
 
-                        SentenceNotes {
-                            id: savedSenseNotes
-                            Layout.fillWidth: true
-                            word: notebook.entry ? notebook.entry.word : ""
-                            definition: meaning.modelData.originalDefinition ?? meaning.modelData.definition
-                            partOfSpeech: meaning.modelData.partOfSpeech
-                            sentences: meaning.modelData.sentences
-                            wordsBySentence: notebook.wordsBySentence
-                            linkTargets: notebook.linkTargets
-                            linkSignature: notebook.linkSignature
-                            highlightText: notebook.searchPattern ? notebook.highlightedText : null
-                            onWordLinkActivated: (word) => notebook.openWord(word)
+                    Label {
+                        width: parent.width
+                        text: notebook.entry ? notebook.entry.word : ""
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        font.pixelSize: Typography.scaled(39, backend.fontSizePercent, Window.window)
+                        font.weight: Font.DemiBold
+                    }
 
-                            definitionActionAlwaysVisible: !!meaning.modelData.originalDefinition
-                            definitionAction: definitionActionAlwaysVisible ? restoreAction : null
-                            property bool restoreFailed: false
+                    Component {
+                        id: wordActions
 
-                            Component {
-                                id: restoreAction
+                        Flow {
+                            spacing: 4
 
-                                ToolButton {
-                                    flat: true
-                                    padding: 6
-                                    icon.source: "qrc:/icons/undo.svg"
-                                    icon.width: 20
-                                    icon.height: 20
-                                    icon.color: hovered ? theme.tintedGray("#e9e9ec", theme.accent) : theme.tintedGray("#9898a2", theme.accent)
-                                    Accessible.name: qsTr("Restore original definition")
-                                    ClickCursor {}
-                                    HoverTip {
-                                        text: parent.Accessible.name
-                                        visible: parent.hovered
+                            ToolButton {
+                                ClickCursor {}
+                                text: qsTr("Look up")
+                                font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
+                                horizontalPadding: 7
+                                onClicked: notebook.lookupRequested(notebook.entry.word)
+                            }
+
+                            ToolButton {
+                                ClickCursor {}
+                                Material.foreground: notebook.deleteColor
+                                text: qsTr("Delete")
+                                font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
+                                horizontalPadding: 7
+                                onClicked: deleteDialog.showFor(notebook.entry.word)
+                            }
+                        }
+                    }
+
+                    Loader {
+                        width: parent.width
+                        active: !!notebook.entry && !(notebook.entry.senses || []).length
+                        visible: active
+                        sourceComponent: wordActions
+                    }
+
+                    Repeater {
+                        model: notebook.entry ? notebook.entry.senses : []
+                        delegate: ColumnLayout {
+                            id: meaning
+                            required property var modelData
+                            required property int index
+                            width: parent.width
+                            spacing: 6
+
+                            Rectangle {
+                                visible: meaning.index > 0
+                                Layout.fillWidth: true
+                                Layout.topMargin: 4
+                                Layout.bottomMargin: 4
+                                implicitHeight: 1
+                                color: "#34343c"
+                            }
+
+                            Label {
+                                Layout.fillWidth: true
+                                visible: text.length > 0
+                                text: meaning.modelData.partOfSpeech
+                                textFormat: Text.PlainText
+                                color: theme.accent
+                            }
+
+                            SentenceNotes {
+                                id: savedSenseNotes
+                                Layout.fillWidth: true
+                                word: notebook.entry ? notebook.entry.word : ""
+                                definition: meaning.modelData.originalDefinition ?? meaning.modelData.definition
+                                partOfSpeech: meaning.modelData.partOfSpeech
+                                sentences: meaning.modelData.sentences
+                                wordsBySentence: notebook.wordsBySentence
+                                linkTargets: notebook.linkTargets
+                                linkSignature: notebook.linkSignature
+                                highlightText: notebook.searchPattern ? notebook.highlightedText : null
+                                onWordLinkActivated: (word) => notebook.openWord(word)
+
+                                definitionActionAlwaysVisible: !!meaning.modelData.originalDefinition
+                                definitionAction: definitionActionAlwaysVisible ? restoreAction : null
+                                property bool restoreFailed: false
+
+                                Component {
+                                    id: restoreAction
+
+                                    ToolButton {
+                                        flat: true
+                                        padding: 6
+                                        icon.source: "qrc:/icons/undo.svg"
+                                        icon.width: 20
+                                        icon.height: 20
+                                        icon.color: hovered ? theme.tintedGray("#e9e9ec", theme.accent) : theme.tintedGray("#9898a2", theme.accent)
+                                        Accessible.name: qsTr("Restore original definition")
+                                        ClickCursor {}
+                                        HoverTip {
+                                            text: parent.Accessible.name
+                                            visible: parent.hovered
+                                        }
+                                        onClicked: savedSenseNotes.restoreFailed = !backend.restoreDefinition(
+                                            savedSenseNotes.word, savedSenseNotes.partOfSpeech, savedSenseNotes.definition)
                                     }
-                                    onClicked: savedSenseNotes.restoreFailed = !backend.restoreDefinition(
-                                        savedSenseNotes.word, savedSenseNotes.partOfSpeech, savedSenseNotes.definition)
                                 }
-                            }
 
-                            definitionContent: Label {
-                                text: savedSenseNotes.linkedDefinition(meaning.modelData.definition)
-                                textFormat: Text.StyledText
-                                linkColor: theme.accent
-                                wrapMode: Text.Wrap
-                                font.pixelSize: Typography.scaled(17, backend.fontSizePercent, Window.window)
-                                onLinkActivated: (link) => notebook.openWord(decodeURIComponent(link))
-                                HoverHandler {
-                                    cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                }
-                            }
-
-                            afterDefinition: Column {
-                                spacing: 4
-
-                                Label {
-                                    width: parent.width
-                                    visible: savedSenseNotes.restoreFailed
-                                    text: qsTr("Could not restore the original definition. Try again.")
-                                    color: "#ff9ba0"
+                                definitionContent: Label {
+                                    text: savedSenseNotes.linkedDefinition(meaning.modelData.definition)
+                                    textFormat: Text.StyledText
+                                    linkColor: theme.accent
                                     wrapMode: Text.Wrap
+                                    font.pixelSize: Typography.scaled(17, backend.fontSizePercent, Window.window)
+                                    onLinkActivated: (link) => notebook.openWord(decodeURIComponent(link))
+                                    HoverHandler {
+                                        cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    }
                                 }
 
-                                Loader {
-                                    width: parent.width
-                                    active: meaning.index === 0
-                                    visible: active
-                                    sourceComponent: wordActions
-                                }
+                                afterDefinition: Column {
+                                    spacing: 4
 
-                                Rectangle {
-                                    width: parent.width
-                                    height: 1
-                                    color: "#34343c"
+                                    Label {
+                                        width: parent.width
+                                        visible: savedSenseNotes.restoreFailed
+                                        text: qsTr("Could not restore the original definition. Try again.")
+                                        color: "#ff9ba0"
+                                        wrapMode: Text.Wrap
+                                    }
+
+                                    Loader {
+                                        width: parent.width
+                                        active: meaning.index === 0
+                                        visible: active
+                                        sourceComponent: wordActions
+                                    }
+
+                                    Rectangle {
+                                        width: parent.width
+                                        height: 1
+                                        color: "#34343c"
+                                    }
                                 }
                             }
                         }
@@ -1225,6 +1249,7 @@ Column {
     }
 
     Flow {
+        id: wordFormsStatus
         width: notebook.width
         spacing: 8
         visible: notebook.entry !== null && (backend.scanningWordForms || notebook.wordFormsFailures > 0)

@@ -395,6 +395,12 @@ ApplicationWindow {
                 clip: true
                 contentWidth: availableWidth
                 contentHeight: page.height
+                Binding {
+                    target: scroll.contentItem
+                    property: "interactive"
+                    when: win.currentPage === "wordbook"
+                    value: false
+                }
                 ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
                 ScrollBar.vertical: ScrollBar {
                     id: pageScrollBar
@@ -402,7 +408,7 @@ ApplicationWindow {
                     anchors.top: scroll.top
                     anchors.bottom: scroll.bottom
                     anchors.right: scroll.right
-                    policy: ScrollBar.AsNeeded
+                    policy: win.currentPage === "wordbook" ? ScrollBar.AlwaysOff : ScrollBar.AsNeeded
                     minimumSize: 0.07
                     implicitWidth: 16
                     padding: 3
@@ -423,24 +429,20 @@ ApplicationWindow {
                 Item {
                     id: page
                     width: scroll.availableWidth
-                    height: (win.currentPage === "wordbook" ? notebook.height
-                           : win.currentPage === "notepad" ? writingNotebook.height
+                    height: win.currentPage === "wordbook" ? scroll.availableHeight
+                        : (win.currentPage === "notepad" ? writingNotebook.height
                            : win.currentPage === "wordmap" ? wordMap.height : contentColumn.height)
-                           + (win.shortWindow ? 24 : 64)
+                          + (win.shortWindow ? 24 : 64)
 
                     NotebookView {
                         id: notebook
                         headingSearchGap: Math.round(win.headingSearchGap * 1.2)
-                        viewportHeight: scroll.availableHeight - (win.shortWindow ? 24 : 64)
+                        viewportHeight: Math.max(0, scroll.availableHeight - 16)
                         width: Math.min(760, page.width - 2 * win.pageMargin)
                         x: (page.width - width) / 2
                         y: 8
                         visible: win.currentPage === "wordbook"
                         onLookupRequested: (word) => win.lookup(word)
-                        onCardRequested: (position) => {
-                            const flick = scroll.contentItem
-                            flick.contentY = Math.min(position, Math.max(0, page.height - flick.height))
-                        }
                     }
 
                     WordMap {
