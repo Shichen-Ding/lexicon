@@ -626,7 +626,7 @@ ApplicationWindow {
                         y: 8
                         visible: win.currentPage === "wordbook"
                         onLookupRequested: (word) => win.lookup(word)
-                        onWordLinkActivated: (word) => linkedWordDrawer.showWord(word)
+                        onWordLinkActivated: (word) => notebook.openWord(word)
                     }
 
                     WordMap {
