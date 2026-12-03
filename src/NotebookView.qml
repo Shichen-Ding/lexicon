@@ -410,11 +410,11 @@ Column {
 
         property int section: 0
         readonly property var sections: [
-            { label: qsTr("Sync"), icon: "cloud" },
+            { label: qsTr("Sync"), title: qsTr("GitHub sync"), icon: "cloud" },
             { label: qsTr("Data"), icon: "folder" },
             { label: qsTr("Shortcuts"), icon: "keyboard" },
             { label: qsTr("Appearance"), icon: "palette" },
-            { label: qsTr("Model settings"), icon: "robot" },
+            { label: qsTr("AI Model"), title: qsTr("Model settings"), icon: "robot" },
             { label: qsTr("Updates") }
         ]
         onSectionChanged: settingsPage.contentItem.contentY = 0
@@ -467,7 +467,10 @@ Column {
 
                     Label {
                         Layout.fillWidth: true
-                        text: settingsDialog.section === 0 ? qsTr("GitHub sync") : settingsDialog.sections[settingsDialog.section].label
+                        text: {
+                            const section = settingsDialog.sections[settingsDialog.section]
+                            return section.title ?? section.label
+                        }
                         font.pixelSize: Typography.scaled(19, backend.fontSizePercent, Window.window)
                         font.weight: Font.DemiBold
                         wrapMode: Text.Wrap
