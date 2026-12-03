@@ -1019,7 +1019,7 @@ Column {
                         anchors.leftMargin: Math.max(1, (wordItem.leftPadding - width) / 2)
                         y: wordItem.contentItem.y + listContent.y + listHeadword.y
                            + (listHeadword.height - height) / 2
-                        width: 4
+                        width: 3
                         height: Math.max(28, listHeadword.height + 6)
                         radius: 1
                         color: "#ffffff"
