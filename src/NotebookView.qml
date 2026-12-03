@@ -1020,7 +1020,7 @@ Column {
                         y: wordItem.contentItem.y + listContent.y + listHeadword.y
                            + (listHeadword.height - height) / 2
                         width: 4
-                        height: 28
+                        height: Math.max(28, listHeadword.height + 6)
                         radius: 1
                         color: "#ffffff"
                         visible: wordItem.highlighted
