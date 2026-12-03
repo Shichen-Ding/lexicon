@@ -122,6 +122,59 @@ ApplicationWindow {
         }
     }
 
+    Drawer {
+        id: linkedWordDrawer
+        objectName: "linkedWordDrawer"
+        parent: Overlay.overlay
+        edge: Qt.RightEdge
+        dragMargin: 0
+        width: Math.min(460, parent.width - 28)
+        height: parent.height
+        modal: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        padding: 12
+        property string word: ""
+        readonly property var entry: notebook.savedEntries.find(item => item.word === word)
+
+        function showWord(target) {
+            word = target
+            if (entry && !visible)
+                open()
+        }
+
+        onEntryChanged: {
+            if (!entry && visible)
+                close()
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 6
+
+            ToolButton {
+                Layout.alignment: Qt.AlignRight
+                icon.source: "qrc:/icons/clear.svg"
+                Accessible.name: qsTr("Close word card")
+                ClickCursor {}
+                onClicked: linkedWordDrawer.close()
+            }
+
+            WordCard {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                entry: linkedWordDrawer.entry ?? null
+                wordsBySentence: notebook.wordsBySentence
+                linkTargets: notebook.linkTargets
+                linkSignature: notebook.linkSignature
+                onWordLinkActivated: (word) => linkedWordDrawer.showWord(word)
+                onDeleteRequested: (word) => notebook.confirmDelete(word)
+                onLookupRequested: (word) => {
+                    linkedWordDrawer.close()
+                    win.lookup(word)
+                }
+            }
+        }
+    }
+
     function lookup(word, source) {
         word = (word || "").trim()
         if (word.length === 0)
@@ -169,7 +222,7 @@ ApplicationWindow {
                     const keys = backend.shortcuts[modelData.action]
                     return win.typing ? Array.from(keys).filter(key => /^(Ctrl|Alt|Meta)\+|^F\d+$/.test(key)) : keys
                 }
-                enabled: !notebook.settingsOpen && (modelData.action !== "retry" || backend.status === "error")
+                enabled: !notebook.settingsOpen && !linkedWordDrawer.visible && (modelData.action !== "retry" || backend.status === "error")
                 onActivated: modelData.run()
             }
         }
@@ -447,6 +500,7 @@ ApplicationWindow {
                         y: 8
                         visible: win.currentPage === "wordbook"
                         onLookupRequested: (word) => win.lookup(word)
+                        onWordLinkActivated: (word) => linkedWordDrawer.showWord(word)
                     }
 
                     WordMap {
@@ -753,10 +807,7 @@ ApplicationWindow {
                                 entries: backend.entries
                                 linkTargets: notebook.linkTargets
                                 linkSignature: notebook.linkSignature
-                                onWordLinkActivated: (word) => {
-                                    win.currentPage = "wordbook"
-                                    notebook.openWord(word)
-                                }
+                                onWordLinkActivated: (word) => linkedWordDrawer.showWord(word)
                                 foreground: win.textPrimary
                                 hint: win.textSecondary
                                 surface: win.surfaceColor
