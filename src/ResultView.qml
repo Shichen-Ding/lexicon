@@ -11,10 +11,10 @@ Column {
     property int nextRefinementId: 0
     property string word: ""
     property var entries: []
-    property color foreground: "#e9e9ec"
-    property color hint: "#9898a2"
-    property color surface: "#17171b"
-    property color line: "#2a2a33"
+    property color foreground: theme.tintedGray("#e9e9ec", theme.accent)
+    property color hint: theme.tintedGray("#9898a2", theme.accent)
+    property color surface: theme.tintedGray("#17171b", theme.accent)
+    property color line: theme.tintedGray("#2a2a33", theme.accent)
     property color accent: theme.accent
 
     property var linkTargets: null
@@ -284,7 +284,7 @@ Column {
                             radius: Math.min(4, theme.radius)
                             color: synonymMouse.containsMouse
                                    ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.22)
-                                   : "#1c1c22"
+                                   : theme.tintedGray("#1c1c22", theme.accent)
 
                             Text {
                                 id: synonymText
@@ -343,7 +343,7 @@ Column {
                             radius: Math.min(4, theme.radius)
                             color: antonymMouse.containsMouse
                                    ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.22)
-                                   : "#1c1c22"
+                                   : theme.tintedGray("#1c1c22", theme.accent)
 
                             Text {
                                 id: antonymText

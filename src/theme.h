@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QColor>
 #include <QFileSystemWatcher>
 #include <QObject>
 #include <QProcess>
@@ -24,6 +25,7 @@ public:
     QString accentOverride() const { return m_accentOverride; }
     void setAccentOverride(const QString &color);
     QString accentForeground() const;
+    Q_INVOKABLE QColor tintedGray(const QColor &base, const QColor &accent) const;
     int radius() const { return m_radius; }
 
     static QString readAccent(const QString &path);

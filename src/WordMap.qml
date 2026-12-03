@@ -106,7 +106,7 @@ Column {
                 ctx.reset()
                 if (!map.selectedTopic)
                     return
-                ctx.strokeStyle = "#585864"
+                ctx.strokeStyle = theme.tintedGray("#585864", theme.accent)
                 ctx.lineWidth = 1
                 const middle = width / 2
                 for (let i = 0; i < wordButtons.count; ++i) {
@@ -129,7 +129,7 @@ Column {
             width: Math.min(chart.width, topicLabel.implicitWidth + 36)
             height: topicLabel.implicitHeight + 18
             anchors.horizontalCenter: parent.horizontalCenter
-            color: "#22222a"
+            color: theme.tintedGray("#22222a", theme.accent)
             border.color: theme.accent
             radius: 8
 

@@ -9,7 +9,21 @@
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QStandardPaths>
+#include <algorithm>
 #include <cmath>
+
+QColor Theme::tintedGray(const QColor &base, const QColor &accent) const
+{
+    if (!accent.isValid() || accent.hslHueF() < 0
+        || std::max({accent.red(), accent.green(), accent.blue()})
+            - std::min({accent.red(), accent.green(), accent.blue()}) < 12)
+        return base;
+
+    // Keep the original lightness so text and surfaces retain their contrast.
+    const auto lightness = base.lightnessF();
+    const auto saturation = (lightness < 0.28 ? 0.30 : 0.45) * accent.hslSaturationF();
+    return QColor::fromHslF(accent.hslHueF(), saturation, lightness, base.alphaF());
+}
 
 Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl)
     : QObject(parent),

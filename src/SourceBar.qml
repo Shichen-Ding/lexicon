@@ -8,8 +8,8 @@ import "Typography.js" as Typography
 Flow {
     id: root
     spacing: 8
-    property color hint: "#9898a2"
-    property color line: "#2a2a33"
+    property color hint: theme.tintedGray("#9898a2", theme.accent)
+    property color line: theme.tintedGray("#2a2a33", theme.accent)
     property color accent: theme.accent
 
     Repeater {
@@ -22,7 +22,7 @@ Flow {
             height: 30
             radius: Math.min(8, theme.radius)
             color: active ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.16)
-                 : chipMouse.containsMouse ? "#1c1c22" : "transparent"
+                 : chipMouse.containsMouse ? theme.tintedGray("#1c1c22", theme.accent) : "transparent"
             border.width: 1
             border.color: active ? root.accent : root.line
 

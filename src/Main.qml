@@ -12,12 +12,12 @@ ApplicationWindow {
     minimumHeight: 300
     visible: true
     title: "Lexicon"
-    color: "#0e0e10"
+    color: theme.tintedGray("#0e0e10", theme.accent)
 
     Material.theme: Material.Dark
     Material.accent: win.accentColor
-    Material.background: "#17171b"
-    Material.foreground: "#e9e9ec"
+    Material.background: theme.tintedGray("#17171b", theme.accent)
+    Material.foreground: theme.tintedGray("#e9e9ec", theme.accent)
     Material.roundedScale: theme.radius
 
     readonly property real responsiveFontScale: Typography.windowFontScale(width, height)
@@ -36,10 +36,10 @@ ApplicationWindow {
 
     property string currentPage: "dictionary"
     property color accentColor: theme.accent
-    property color textPrimary: "#e9e9ec"
-    property color textSecondary: "#9898a2"
-    property color surfaceColor: "#17171b"
-    property color lineColor: "#2a2a33"
+    property color textPrimary: theme.tintedGray("#e9e9ec", theme.accent)
+    property color textSecondary: theme.tintedGray("#9898a2", theme.accent)
+    property color surfaceColor: theme.tintedGray("#17171b", theme.accent)
+    property color lineColor: theme.tintedGray("#2a2a33", theme.accent)
     readonly property bool typing: activeFocusItem instanceof TextInput
                                    || activeFocusItem instanceof TextEdit
     readonly property int textAlign: Qt.application.layoutDirection === Qt.RightToLeft ? Text.AlignRight : Text.AlignLeft
@@ -228,7 +228,7 @@ ApplicationWindow {
                                 || (modelData.page === "wordbook" && win.currentPage === "wordmap")
                             flat: true
                             icon.source: "qrc:/icons/" + modelData.page + (selected ? "-filled.svg" : ".svg")
-                            icon.color: selected ? win.accentColor : "#b8b8c4"
+                            icon.color: selected ? win.accentColor : theme.tintedGray("#b8b8c4", theme.accent)
                             icon.width: win.navigationIconSize
                             icon.height: win.navigationIconSize
                             Accessible.name: modelData.label
@@ -262,7 +262,7 @@ ApplicationWindow {
                                 text: modelData.label
                                 font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
                                 font.bold: win.currentPage === modelData.page
-                                Material.foreground: win.currentPage === modelData.page ? win.accentColor : "#b8b8c4"
+                                Material.foreground: win.currentPage === modelData.page ? win.accentColor : theme.tintedGray("#b8b8c4", theme.accent)
                                 Accessible.name: modelData.label
                                 ClickCursor {}
                                 onClicked: win.currentPage = modelData.page
@@ -282,7 +282,7 @@ ApplicationWindow {
                 height: 40
                 display: AbstractButton.IconOnly
                 icon.source: "qrc:/icons/settings.svg"
-                icon.color: "#b8b8c4"
+                icon.color: theme.tintedGray("#b8b8c4", theme.accent)
                 icon.width: win.settingsIconSize
                 icon.height: win.settingsIconSize
                 Accessible.name: qsTr("Settings")
@@ -532,7 +532,7 @@ ApplicationWindow {
                                             width: Math.min(parent.width, wordText.implicitWidth + 24)
                                             height: 30
                                             radius: Math.min(6, theme.radius)
-                                            color: wordMouse.containsMouse ? "#202028" : win.surfaceColor
+                                            color: wordMouse.containsMouse ? theme.tintedGray("#202028", theme.accent) : win.surfaceColor
                                             border.width: 1
                                             border.color: win.lineColor
 

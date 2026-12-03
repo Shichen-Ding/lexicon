@@ -11,10 +11,10 @@ Item {
     property bool compact: false
     property int maximumSuggestionsHeight: 212
     property int highlighted: -1
-    property color foreground: "#e9e9ec"
-    property color hint: "#9898a2"
-    property color surface: "#17171b"
-    property color line: "#2a2a33"
+    property color foreground: theme.tintedGray("#e9e9ec", theme.accent)
+    property color hint: theme.tintedGray("#9898a2", theme.accent)
+    property color surface: theme.tintedGray("#17171b", theme.accent)
+    property color line: theme.tintedGray("#2a2a33", theme.accent)
     property color accent: theme.accent
 
     signal searchRequested(string word)
@@ -237,7 +237,7 @@ Item {
                 radius: Math.min(5, theme.radius)
                 color: root.highlighted === index
                        ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.18)
-                       : suggestionMouse.containsMouse ? "#202028" : "transparent"
+                       : suggestionMouse.containsMouse ? theme.tintedGray("#202028", theme.accent) : "transparent"
 
                 Text {
                     anchors.left: parent.left
