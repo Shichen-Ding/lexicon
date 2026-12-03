@@ -46,6 +46,8 @@ class Backend : public QObject {
     Q_PROPERTY(QString savedContextDefinition READ savedContextDefinition NOTIFY dictionarySensesChanged)
     Q_PROPERTY(QVariantList notebook READ notebook NOTIFY notebookChanged)
     Q_PROPERTY(bool checkingForUpdates READ checkingForUpdates NOTIFY updateCheckChanged)
+    Q_PROPERTY(bool installingUpdate READ installingUpdate NOTIFY updateCheckChanged)
+    Q_PROPERTY(bool canInstallUpdate READ canInstallUpdate NOTIFY updateCheckChanged)
     Q_PROPERTY(QString updateStatus READ updateStatus NOTIFY updateCheckChanged)
     Q_PROPERTY(bool githubSyncEnabled READ githubSyncEnabled NOTIFY githubSyncChanged)
     Q_PROPERTY(bool githubSyncBusy READ githubSyncBusy NOTIFY githubSyncChanged)
@@ -86,6 +88,9 @@ public:
     bool checkingForUpdates() const { return m_releaseCheck != nullptr; }
     QString updateStatus() const { return m_updateStatus; }
     Q_INVOKABLE void checkForUpdates(bool manual);
+    bool installingUpdate() const { return m_installingUpdate; }
+    bool canInstallUpdate() const { return !m_updateAsset.isEmpty(); }
+    Q_INVOKABLE void installUpdate();
     bool githubSyncEnabled() const { return m_syncState.value("enabled").toBool(); }
     bool githubSyncBusy() const { return bool(m_syncLock); }
     QString githubSyncStatus() const { return m_syncStatus; }
@@ -243,6 +248,14 @@ private:
     QTimer m_syncAfterEdit;
     QProcess m_gitHub;
     QProcess *m_releaseCheck = nullptr;
+    QProcess *m_updateProcess = nullptr;
+    QJsonObject m_updateAsset;
+    bool m_installingUpdate = false;
+    void runUpdateProcess(const QString &program, const QStringList &arguments, int timeout,
+                          std::function<void(bool, const QByteArray &)> done,
+                          const QString &outputPath = {});
+    void updateFailed(const QString &message);
+    void restartAfterUpdate();
     QString m_updateStatus;
     QString m_lastOfferedUpdate;
     QTimer m_gitHubTimeout;

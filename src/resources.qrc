@@ -4,6 +4,7 @@
         <file>HoverTip.qml</file>
         <file>WordLinkPreview.qml</file>
         <file>WordCard.qml</file>
+        <file>install-update.ps1</file>
         <file>ClickCursor.qml</file>
         <file>PageHeading.qml</file>
         <file>WordMap.qml</file>

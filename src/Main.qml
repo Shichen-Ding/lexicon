@@ -100,6 +100,7 @@ ApplicationWindow {
         anchors.centerIn: parent
         width: Math.min(405, parent.width - 24)
         modal: true
+        closePolicy: backend.installingUpdate ? Popup.NoAutoClose : Popup.CloseOnEscape
         title: qsTr("Lexicon update available")
         property string version: ""
         property string releaseUrl: ""
@@ -113,20 +114,31 @@ ApplicationWindow {
                     .arg(updateCard.version).arg(Qt.application.version)
                 wrapMode: Text.Wrap
             }
+
+            Label {
+                Layout.fillWidth: true
+                text: backend.updateStatus
+                visible: text.length > 0 && text !== qsTr("Lexicon %1 is available.").arg(updateCard.version)
+                wrapMode: Text.Wrap
+            }
         }
 
         footer: DialogButtonBox {
             Button {
                 ClickCursor {}
                 text: qsTr("Later")
+                enabled: !backend.installingUpdate
                 onClicked: updateCard.close()
             }
 
             Button {
                 ClickCursor {}
-                text: qsTr("View download")
+                text: backend.canInstallUpdate ? qsTr("Update and restart") : qsTr("View download")
+                enabled: !backend.installingUpdate && !backend.checkingForUpdates
                 onClicked: {
-                    if (Qt.openUrlExternally(updateCard.releaseUrl))
+                    if (backend.canInstallUpdate)
+                        backend.installUpdate()
+                    else if (Qt.openUrlExternally(updateCard.releaseUrl))
                         updateCard.close()
                 }
             }

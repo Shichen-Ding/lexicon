@@ -1,6 +1,10 @@
 #include "backend.h"
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
+#include <QJsonArray>
+#include <QTemporaryDir>
+#include <memory>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -9,6 +13,7 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
+#include <QSysInfo>
 #include <QVersionNumber>
 #include <utility>
 
@@ -73,6 +78,11 @@ Backend::~Backend()
         m_releaseCheck->kill();
         m_releaseCheck->waitForFinished();
     }
+    if (m_updateProcess && m_updateProcess->state() != QProcess::NotRunning) {
+        m_updateProcess->disconnect(this);
+        m_updateProcess->kill();
+        m_updateProcess->waitForFinished();
+    }
     m_gitHub.disconnect(this);
     if (m_gitHub.state() != QProcess::NotRunning) {
         m_gitHub.kill();
@@ -82,7 +92,7 @@ Backend::~Backend()
 
 void Backend::checkForUpdates(bool manual)
 {
-    if (m_releaseCheck)
+    if (m_releaseCheck || installingUpdate())
         return;
 
     auto *process = new QProcess(this);
@@ -100,6 +110,7 @@ void Backend::checkForUpdates(bool manual)
         m_releaseCheck = nullptr;
         process->deleteLater();
         const auto release = QJsonDocument::fromJson(process->readAllStandardOutput()).object();
+        m_updateAsset = {};
         const QString tag = release.value("tag_name").toString();
         static const QRegularExpression versionTag(QStringLiteral(R"(\Av([0-9]+\.[0-9]+\.[0-9]+)\z)"));
         const auto match = versionTag.match(tag);
@@ -113,6 +124,23 @@ void Backend::checkForUpdates(bool manual)
         } else if (available <= installed) {
             m_updateStatus = tr("Lexicon is up to date.");
         } else {
+            QString assetName;
+#ifdef Q_OS_WIN
+            assetName = "Lexicon-Windows-x64.zip";
+#elif defined(Q_OS_LINUX)
+            if (QSysInfo::currentCpuArchitecture() == "x86_64")
+                assetName = QStringLiteral("lexicon-%1-1-x86_64.pkg.tar.zst").arg(available.toString());
+#endif
+            static const QRegularExpression checksum(QStringLiteral(R"(\Asha256:[a-f0-9]{64}\z)"));
+            for (const auto &value : release.value("assets").toArray()) {
+                const auto asset = value.toObject();
+                if (!assetName.isEmpty() && asset.value("name") == assetName
+                    && asset.value("id").toInteger() > 0 && asset.value("size").toInteger() > 0
+                    && checksum.match(asset.value("digest").toString()).hasMatch()) {
+                    m_updateAsset = asset;
+                    break;
+                }
+            }
             m_updateStatus = tr("Lexicon %1 is available.").arg(available.toString());
             if (manual || m_lastOfferedUpdate != tag) {
                 m_lastOfferedUpdate = tag;
@@ -135,6 +163,146 @@ void Backend::checkForUpdates(bool manual)
     });
     process->start(gitHubExecutable(process->processEnvironment()),
                    {"api", "--hostname", "github.com", "repos/Shichen-Ding/lexicon/releases/latest"});
+}
+
+void Backend::runUpdateProcess(const QString &program, const QStringList &arguments, int timeout,
+                               std::function<void(bool, const QByteArray &)> done, const QString &outputPath)
+{
+    auto *process = new QProcess(this);
+    m_updateProcess = process;
+    process->setProcessEnvironment(gitHubEnvironment());
+#ifdef Q_OS_WIN
+    process->setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments *args) {
+        args->flags |= CREATE_NO_WINDOW;
+    });
+#endif
+    if (!outputPath.isEmpty())
+        process->setStandardOutputFile(outputPath);
+    const auto complete = [this, process, done = std::move(done)](bool ok) {
+        m_updateProcess = nullptr;
+        process->deleteLater();
+        done(ok, process->readAllStandardOutput());
+    };
+    connect(process, &QProcess::finished, this, [complete](int code, QProcess::ExitStatus status) {
+        complete(code == 0 && status == QProcess::NormalExit);
+    });
+    connect(process, &QProcess::errorOccurred, this, [complete](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart)
+            complete(false);
+    });
+    QTimer::singleShot(timeout, process, [process] {
+        if (process->state() != QProcess::NotRunning)
+            process->kill();
+    });
+    process->start(program, arguments);
+}
+
+void Backend::updateFailed(const QString &message)
+{
+    m_installingUpdate = false;
+    m_updateStatus = message;
+    emit updateCheckChanged();
+}
+
+void Backend::restartAfterUpdate()
+{
+    if (QProcess::startDetached(QCoreApplication::applicationFilePath()))
+        QCoreApplication::quit();
+    else
+        updateFailed(tr("The update was installed. Close and reopen Lexicon to use it."));
+}
+
+void Backend::installUpdate()
+{
+    if (!canInstallUpdate() || checkingForUpdates() || installingUpdate())
+        return;
+
+    const auto staging = std::make_shared<QTemporaryDir>();
+    if (!staging->isValid()) {
+        updateFailed(tr("Could not create a folder for the update."));
+        return;
+    }
+#ifdef Q_OS_WIN
+    const QString package = staging->filePath("update.zip");
+#else
+    const QString package = staging->filePath(m_updateAsset.value("name").toString());
+#endif
+    const QString application = QCoreApplication::applicationFilePath();
+    const auto asset = m_updateAsset;
+    m_installingUpdate = true;
+    m_updateStatus = tr("Downloading and verifying the update…");
+    emit updateCheckChanged();
+
+    const QString endpoint = QStringLiteral("repos/Shichen-Ding/lexicon/releases/assets/%1")
+        .arg(asset.value("id").toInteger());
+    runUpdateProcess(gitHubExecutable(gitHubEnvironment()),
+        {"api", "--hostname", "github.com", "-H", "Accept: application/octet-stream", endpoint}, 180000,
+        [this, staging, package, asset, application](bool downloaded, const QByteArray &) {
+            QFile file(package);
+            QCryptographicHash digest(QCryptographicHash::Sha256);
+            if (!downloaded || !file.open(QIODevice::ReadOnly)
+                || file.size() != asset.value("size").toInteger() || !digest.addData(&file)
+                || QStringLiteral("sha256:") + QString::fromLatin1(digest.result().toHex())
+                    != asset.value("digest").toString()) {
+                updateFailed(tr("The update download could not be verified. Try again."));
+                return;
+            }
+            file.close();
+
+#ifdef Q_OS_WIN
+            const QString script = staging->filePath("install-update.ps1");
+            QFile source(":/install-update.ps1");
+            QFile installer(script);
+            if (!source.open(QIODevice::ReadOnly) || !installer.open(QIODevice::WriteOnly)) {
+                updateFailed(tr("Could not prepare the Windows updater."));
+                return;
+            }
+            const auto contents = source.readAll();
+            if (contents.isEmpty() || installer.write(contents) != contents.size() || !installer.flush()) {
+                updateFailed(tr("Could not prepare the Windows updater."));
+                return;
+            }
+            installer.close();
+            const auto powershell = QDir(qEnvironmentVariable("SystemRoot"))
+                .filePath("System32/WindowsPowerShell/v1.0/powershell.exe");
+            if (!QProcess::startDetached(powershell,
+                {"-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass",
+                 "-File", QDir::toNativeSeparators(script), "-Staging", QDir::toNativeSeparators(staging->path()),
+                 "-Application", QDir::toNativeSeparators(application),
+                 "-LexiconPid", QString::number(QCoreApplication::applicationPid())}, staging->path())) {
+                updateFailed(tr("Could not start the Windows updater."));
+                return;
+            }
+            staging->setAutoRemove(false);
+            QCoreApplication::quit();
+#elif defined(Q_OS_LINUX)
+            m_updateStatus = tr("Installing the update…");
+            emit updateCheckChanged();
+            if (application == "/usr/bin/lexicon") {
+                runUpdateProcess("/usr/bin/pkexec", {"/usr/bin/pacman", "-U", "--noconfirm", package}, 180000,
+                    [this, staging](bool installed, const QByteArray &) {
+                        if (installed)
+                            restartAfterUpdate();
+                        else
+                            updateFailed(tr("Package installation did not complete. Try again."));
+                    });
+                return;
+            }
+
+            runUpdateProcess("/usr/bin/bsdtar", {"-xOf", package, "usr/bin/lexicon"}, 30000,
+                [this, staging, application](bool extracted, const QByteArray &binary) {
+                    QSaveFile replacement(application);
+                    if (!extracted || !binary.startsWith("\x7f" "ELF")
+                        || !replacement.open(QIODevice::WriteOnly)
+                        || !replacement.setPermissions(QFileInfo(application).permissions())
+                        || replacement.write(binary) != binary.size() || !replacement.commit()) {
+                        updateFailed(tr("Could not replace this Lexicon installation."));
+                        return;
+                    }
+                    restartAfterUpdate();
+                });
+#endif
+        }, package);
 }
 
 void Backend::initGitHubSync()

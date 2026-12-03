@@ -89,6 +89,28 @@ jobs:
             if (!$app.HasExited) { Stop-Process -Id $app.Id }
           }
 
+      - name: Smoke-test in-app update installer
+        shell: pwsh
+        run: |
+          $staging = "$env:RUNNER_TEMP/Lexicon update staging"
+          $installed = "$env:RUNNER_TEMP/Lexicon update fixture"
+          $incoming = "$env:RUNNER_TEMP/Lexicon update package"
+          New-Item -ItemType Directory -Path $staging, $installed, "$incoming/platforms" -Force | Out-Null
+          Copy-Item "$env:SystemRoot/System32/where.exe" "$installed/lexicon.exe"
+          Copy-Item "$env:SystemRoot/System32/whoami.exe" "$incoming/lexicon.exe"
+          Set-Content "$installed/user-file.txt" "keep"
+          Set-Content "$incoming/platforms/qwindows.dll" "fixture"
+          Compress-Archive -Path "$incoming/*" -DestinationPath "$staging/update.zip"
+          $closed = Start-Process "$env:ComSpec" -ArgumentList "/c exit 0" -Wait -PassThru
+          & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File src/install-update.ps1 -Staging $staging -Application "$installed/lexicon.exe" -LexiconPid $closed.Id -Quiet
+          if ($LASTEXITCODE -ne 0) { throw "The Windows updater failed." }
+          if ((Get-FileHash "$installed/lexicon.exe").Hash -ne (Get-FileHash "$incoming/lexicon.exe").Hash) {
+            throw "The updater did not replace the executable."
+          }
+          if (!(Test-Path "$installed/platforms/qwindows.dll") -or (Get-Content "$installed/user-file.txt") -ne "keep") {
+            throw "The updater did not preserve existing files or deploy package contents."
+          }
+
       - uses: actions/upload-artifact@v4
         with:
           name: Lexicon-Windows-x64
