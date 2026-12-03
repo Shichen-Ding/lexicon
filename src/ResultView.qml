@@ -156,7 +156,7 @@ Column {
                             flat: true
                             padding: 6
                             icon.source: dictionarySenseNotes.definitionActionAlwaysVisible
-                                ? "qrc:/icons/undo.svg" : "qrc:/icons/edit.svg"
+                                ? "qrc:/icons/undo.svg" : "qrc:/icons/wand.svg"
                             icon.width: 20
                             icon.height: 20
                             icon.color: hovered ? root.foreground : root.hint

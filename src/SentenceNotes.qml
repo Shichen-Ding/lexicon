@@ -103,6 +103,18 @@ Column {
             }
 
             Item {
+                visible: notes.addBesideDefinition
+                Layout.preferredWidth: definitionAdd.width
+                Layout.preferredHeight: definitionAdd.height
+                Layout.alignment: Qt.AlignTop
+
+                AddSentenceButton {
+                    id: definitionAdd
+                    visible: definitionHover.hovered && !notes.editing
+                }
+            }
+
+            Item {
                 visible: notes.definitionAction !== null
                 Layout.preferredWidth: 34
                 Layout.preferredHeight: 34
@@ -112,18 +124,6 @@ Column {
                     anchors.fill: parent
                     visible: notes.definitionActionAlwaysVisible || definitionHover.hovered
                     sourceComponent: notes.definitionAction
-                }
-            }
-
-            Item {
-                visible: notes.addBesideDefinition
-                Layout.preferredWidth: definitionAdd.width
-                Layout.preferredHeight: definitionAdd.height
-                Layout.alignment: Qt.AlignTop
-
-                AddSentenceButton {
-                    id: definitionAdd
-                    visible: definitionHover.hovered && !notes.editing
                 }
             }
         }
@@ -223,7 +223,7 @@ Column {
                             width: 32
                             height: 32
                             display: AbstractButton.IconOnly
-                            icon.source: "qrc:/icons/wand.svg"
+                            icon.source: "qrc:/icons/edit.svg"
                             icon.width: 18
                             icon.height: 18
                             Accessible.name: qsTr("Edit sentence")
