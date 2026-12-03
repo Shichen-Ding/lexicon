@@ -223,7 +223,7 @@ Column {
                             width: 32
                             height: 32
                             display: AbstractButton.IconOnly
-                            icon.source: "qrc:/icons/edit.svg"
+                            icon.source: "qrc:/icons/wand.svg"
                             icon.width: 18
                             icon.height: 18
                             Accessible.name: qsTr("Edit sentence")
