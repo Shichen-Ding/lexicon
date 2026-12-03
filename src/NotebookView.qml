@@ -407,7 +407,7 @@ Column {
             Label {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: qsTr("Empty")
-                color: theme.tintedGray("#9898a2", theme.accent)
+                color: "#9898a2"
                 font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
             }
         }
@@ -458,12 +458,22 @@ Column {
                             width: parent.width
                             text: modelData.label
                             icon.source: modelData.icon ? "qrc:/icons/" + modelData.icon + ".svg" : ""
+                            icon.color: highlighted ? theme.accent : theme.tintedGray("#b8b8c4", theme.accent)
                             icon.width: 17
                             icon.height: 17
                             spacing: 8
                             leftPadding: modelData.icon ? padding : padding + icon.width + spacing
                             highlighted: index === settingsDialog.section
                             onClicked: settingsDialog.section = index
+
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.margins: 2
+                                visible: parent.highlighted
+                                radius: Math.min(6, theme.radius)
+                                color: "transparent"
+                                border.color: theme.accent
+                            }
                         }
                     }
                 }
@@ -612,7 +622,7 @@ Column {
                                 Layout.preferredHeight: 20
                                 radius: 4
                                 color: theme.accent
-                                border.color: theme.tintedGray("#777781", theme.accent)
+                                border.color: "#777781"
                             }
 
                             ComboBox {
@@ -666,7 +676,7 @@ Column {
                                     x: fontSizeSlider.handle.width / 2
                                     width: Math.max(0, parent.width - fontSizeSlider.handle.width)
                                     height: 2
-                                    color: theme.tintedGray("#7a7a84", theme.accent)
+                                    color: "#7a7a84"
                                 }
 
                                 Repeater {
@@ -682,7 +692,7 @@ Column {
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: 2
                                         height: defaultTick ? 12 : 8
-                                        color: defaultTick ? theme.accent : theme.tintedGray("#90909b", theme.accent)
+                                        color: defaultTick ? theme.accent : "#90909b"
                                     }
                                 }
                             }
@@ -691,7 +701,7 @@ Column {
                         Label {
                             Layout.alignment: Qt.AlignHCenter
                             text: qsTr("Default")
-                            color: backend.fontSizePercent === 100 ? theme.accent : theme.tintedGray("#9898a2", theme.accent)
+                            color: backend.fontSizePercent === 100 ? theme.accent : "#9898a2"
                         }
                     }
                 }
@@ -885,7 +895,7 @@ Column {
                 leftPadding: 12
                 rightPadding: 12
                 text: qsTr("Total recorded: %L1").arg(notebook.savedEntries.length)
-                color: theme.tintedGray("#9898a2", theme.accent)
+                color: "#9898a2"
                 font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
                 wrapMode: Text.Wrap
             }
@@ -917,7 +927,7 @@ Column {
                             readonly property bool folded: !!notebook.foldedRarity[listRow.modelData.tier]
                             text: folded ? "+" : "−"
                             hoverEnabled: true
-                            Material.foreground: hovered ? "#ffffff" : theme.tintedGray("#b8b8c4", theme.accent)
+                            Material.foreground: hovered ? "#ffffff" : "#b8b8c4"
                             font.pixelSize: Typography.scaled(Math.round(Typography.sectionLabelSize * 1.2), backend.fontSizePercent, Window.window)
                             leftPadding: 0
                             rightPadding: 0
@@ -935,7 +945,7 @@ Column {
                             Layout.maximumWidth: Math.max(0, categoryHeading.width - notebook.rarityNameInset
                                 - rarityCount.implicitWidth - categoryHeading.spacing - 3)
                             text: rarityHeading.visible ? Frequency.label(listRow.modelData.tier) : ""
-                            color: rarityHeading.visible ? Frequency.color(listRow.modelData.tier) : theme.tintedGray("#9898a2", theme.accent)
+                            color: rarityHeading.visible ? Frequency.color(listRow.modelData.tier) : "#9898a2"
                             font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
                             font.weight: Font.DemiBold
                             elide: Text.ElideRight
@@ -944,7 +954,7 @@ Column {
                         Label {
                             id: rarityCount
                             text: rarityHeading.visible ? qsTr("(%1)").arg(listRow.modelData.tierCount) : ""
-                            color: theme.tintedGray("#9898a2", theme.accent)
+                            color: "#9898a2"
                             font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
                             Layout.rightMargin: 3
                         }
@@ -984,7 +994,7 @@ Column {
                                 id: listHeadword
                                 width: parent.width
                                 text: listRow.modelData.word
-                                color: wordItem.highlighted ? "#ffffff" : theme.tintedGray("#b8b8c4", theme.accent)
+                                color: wordItem.highlighted ? "#ffffff" : "#b8b8c4"
                                 font.pixelSize: Typography.scaled(notebook.listWordSize, backend.fontSizePercent, Window.window)
                                 font.bold: wordItem.highlighted
                                 textFormat: Text.PlainText
@@ -997,7 +1007,7 @@ Column {
                                 text: notebook.searchPreview(listRow.modelData.word)
                                 textFormat: Text.StyledText
                                 font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
-                                color: theme.tintedGray("#b8b8c4", theme.accent)
+                                color: "#b8b8c4"
                                 wrapMode: Text.Wrap
                                 maximumLineCount: 3
                                 elide: Text.ElideRight
@@ -1025,8 +1035,8 @@ Column {
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignTop
             implicitHeight: entryContent.implicitHeight + 28
-            color: theme.tintedGray("#17171b", theme.accent)
-            border.color: frequencyBadge.visible ? frequencyBadge.tagColor : theme.tintedGray("#2a2a33", theme.accent)
+            color: "#17171b"
+            border.color: frequencyBadge.visible ? frequencyBadge.tagColor : "#2a2a33"
             border.width: frequencyBadge.visible ? 2 : 1
             radius: Math.min(8, theme.radius)
 
@@ -1122,7 +1132,7 @@ Column {
                             Layout.topMargin: 4
                             Layout.bottomMargin: 4
                             implicitHeight: 1
-                            color: theme.tintedGray("#34343c", theme.accent)
+                            color: "#34343c"
                         }
 
                         Label {
@@ -1204,7 +1214,7 @@ Column {
                                 Rectangle {
                                     width: parent.width
                                     height: 1
-                                    color: theme.tintedGray("#34343c", theme.accent)
+                                    color: "#34343c"
                                 }
                             }
                         }

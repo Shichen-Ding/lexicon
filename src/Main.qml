@@ -12,12 +12,12 @@ ApplicationWindow {
     minimumHeight: 300
     visible: true
     title: "Lexicon"
-    color: theme.tintedGray("#0e0e10", theme.accent)
+    color: "#0e0e10"
 
     Material.theme: Material.Dark
     Material.accent: win.accentColor
-    Material.background: theme.tintedGray("#17171b", theme.accent)
-    Material.foreground: theme.tintedGray("#e9e9ec", theme.accent)
+    Material.background: "#17171b"
+    Material.foreground: "#e9e9ec"
     Material.roundedScale: theme.radius
 
     readonly property real responsiveFontScale: Typography.windowFontScale(width, height)
@@ -36,10 +36,10 @@ ApplicationWindow {
 
     property string currentPage: "dictionary"
     property color accentColor: theme.accent
-    property color textPrimary: theme.tintedGray("#e9e9ec", theme.accent)
-    property color textSecondary: theme.tintedGray("#9898a2", theme.accent)
-    property color surfaceColor: theme.tintedGray("#17171b", theme.accent)
-    property color lineColor: theme.tintedGray("#2a2a33", theme.accent)
+    property color textPrimary: "#e9e9ec"
+    property color textSecondary: "#9898a2"
+    property color surfaceColor: "#17171b"
+    property color lineColor: "#2a2a33"
     readonly property bool typing: activeFocusItem instanceof TextInput
                                    || activeFocusItem instanceof TextEdit
     readonly property int textAlign: Qt.application.layoutDirection === Qt.RightToLeft ? Text.AlignRight : Text.AlignLeft
@@ -262,7 +262,7 @@ ApplicationWindow {
                                 text: modelData.label
                                 font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
                                 font.bold: win.currentPage === modelData.page
-                                Material.foreground: win.currentPage === modelData.page ? win.accentColor : theme.tintedGray("#b8b8c4", theme.accent)
+                                Material.foreground: win.currentPage === modelData.page ? win.accentColor : "#b8b8c4"
                                 Accessible.name: modelData.label
                                 ClickCursor {}
                                 onClicked: win.currentPage = modelData.page
@@ -532,7 +532,7 @@ ApplicationWindow {
                                             width: Math.min(parent.width, wordText.implicitWidth + 24)
                                             height: 30
                                             radius: Math.min(6, theme.radius)
-                                            color: wordMouse.containsMouse ? theme.tintedGray("#202028", theme.accent) : win.surfaceColor
+                                            color: wordMouse.containsMouse ? "#202028" : win.surfaceColor
                                             border.width: 1
                                             border.color: win.lineColor
 

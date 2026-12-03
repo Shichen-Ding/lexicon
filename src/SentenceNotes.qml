@@ -305,7 +305,7 @@ Column {
                 width: 14
                 height: 2
                 radius: 1
-                color: theme.tintedGray("#e9e9ec", theme.accent)
+                color: "#e9e9ec"
             }
 
             Rectangle {
@@ -313,7 +313,7 @@ Column {
                 width: 2
                 height: 14
                 radius: 1
-                color: theme.tintedGray("#e9e9ec", theme.accent)
+                color: "#e9e9ec"
             }
         }
         opacity: hovered || visualFocus ? 1 : 0.72
