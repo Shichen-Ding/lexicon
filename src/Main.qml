@@ -28,9 +28,9 @@ ApplicationWindow {
     readonly property int navigationIconSize: 32
     readonly property int settingsIconSize: 24
     readonly property int pageMargin: compact ? 16 : 28
-    readonly property int headerMargin: shortWindow ? 8 : 24
-    readonly property int mastheadHeight: shortWindow ? 32 : 42
-    readonly property int pageGap: shortWindow ? 10 : 16
+    readonly property int headerMargin: shortWindow ? 6 : 15
+    readonly property int mastheadHeight: shortWindow ? 30 : 36
+    readonly property int pageGap: shortWindow ? 9 : 12
     readonly property int headingSearchGap: shortWindow ? 6 : 16
     readonly property int pageTop: headerMargin + mastheadHeight + pageGap
 
@@ -314,6 +314,7 @@ ApplicationWindow {
 
                     Row {
                         anchors.left: parent.left
+                        anchors.leftMargin: -6
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 9
 
