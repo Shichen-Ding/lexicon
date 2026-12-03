@@ -38,6 +38,9 @@ ApplicationWindow {
     property bool sentenceMode: false
     property bool analyzingSentence: false
     property var sentenceTerms: []
+    property var sentenceLookup: null
+    readonly property string sentenceFallback: backend.status === "missing"
+        && sentenceLookup?.term === backend.word ? sentenceLookup.meaning : ""
     property string sentenceError: ""
     readonly property bool recentPage: currentPage === "dictionary" && !sentenceMode && backend.status === "idle"
     readonly property bool usesPanelScrolling: currentPage === "wordbook" || recentPage
@@ -211,10 +214,11 @@ ApplicationWindow {
         }
     }
 
-    function lookup(word, source) {
+    function lookup(word, source, contextMeaning) {
         word = (word || "").trim()
         if (word.length === 0)
             return
+        sentenceLookup = contextMeaning ? { term: word, meaning: contextMeaning } : null
         currentPage = "dictionary"
         sentenceMode = false
         search.setText(word)
@@ -476,6 +480,7 @@ ApplicationWindow {
                             line: win.lineColor
                             onSearchRequested: (word) => win.lookup(word)
                             onSearchCleared: {
+                                win.sentenceLookup = null
                                 backend.search("")
                                 scroll.contentItem.contentY = 0
                             }
@@ -659,7 +664,7 @@ ApplicationWindow {
                                 width: analysisResults.width
                                 Accessible.name: modelData.term
                                 ClickCursor {}
-                                onClicked: win.lookup(modelData.term)
+                                onClicked: win.lookup(modelData.term, "", modelData.meaning)
 
                                 contentItem: Column {
                                     spacing: 4
@@ -811,7 +816,9 @@ ApplicationWindow {
 
                             Text {
                                 width: parent.width
-                                text: qsTr("No definitions found for “%1”.").arg(backend.word)
+                                text: win.sentenceFallback ? backend.word
+                                    : qsTr("No definitions found for “%1”.").arg(backend.word)
+                                textFormat: Text.PlainText
                                 color: win.textPrimary
                                 font.pixelSize: Typography.scaled(22, backend.fontSizePercent, Window.window)
                                 font.weight: Font.Medium
@@ -819,9 +826,34 @@ ApplicationWindow {
                                 horizontalAlignment: win.textAlign
                             }
 
+                            Column {
+                                width: parent.width
+                                visible: win.sentenceFallback.length > 0
+                                spacing: 6
+
+                                Text {
+                                    width: parent.width
+                                    text: qsTr("AI definition in context")
+                                    color: win.accentColor
+                                    font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
+                                    font.weight: Font.Medium
+                                    wrapMode: Text.Wrap
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    text: win.sentenceFallback
+                                    textFormat: Text.PlainText
+                                    color: win.textPrimary
+                                    font.pixelSize: Typography.scaled(16, backend.fontSizePercent, Window.window)
+                                    wrapMode: Text.Wrap
+                                }
+                            }
+
                             Text {
                                 width: parent.width
-                                visible: !backend.spellingHint.length
+                                visible: !backend.spellingHint.length && (!win.sentenceFallback
+                                    || backend.phraseMatches.length > 0 || backend.lookingForPhraseMatches)
                                 text: backend.phraseMatches.length ? qsTr("Possible matches")
                                     : backend.lookingForPhraseMatches ? qsTr("Looking for possible matches…")
                                     : qsTr("Check the spelling, or try another source.")
