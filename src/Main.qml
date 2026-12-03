@@ -132,7 +132,7 @@ ApplicationWindow {
         height: parent.height
         modal: true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        padding: 12
+        padding: 20
         property string word: ""
         readonly property var entry: notebook.savedEntries.find(item => item.word === word)
 
@@ -161,6 +161,7 @@ ApplicationWindow {
             WordCard {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                Layout.margins: 4
                 entry: linkedWordDrawer.entry ?? null
                 wordsBySentence: notebook.wordsBySentence
                 linkTargets: notebook.linkTargets
