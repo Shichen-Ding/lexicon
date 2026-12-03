@@ -65,7 +65,7 @@ Column {
             width: parent.width
             text: root.word
             color: root.foreground
-            font.pixelSize: Typography.scaled(root.compact ? 32 : 42, backend.fontSizePercent, Window.window)
+            font.pixelSize: Typography.scaled(root.compact ? 28 : 35, backend.fontSizePercent, Window.window)
             font.weight: Font.DemiBold
             font.letterSpacing: -0.4
             wrapMode: Text.Wrap
