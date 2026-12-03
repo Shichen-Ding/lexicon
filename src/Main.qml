@@ -39,11 +39,15 @@ ApplicationWindow {
     property bool analyzingSentence: false
     property var sentenceTerms: []
     property var sentenceLookup: null
-    readonly property string sentenceFallback: backend.status === "missing"
-        && sentenceLookup?.term === backend.word ? sentenceLookup.meaning : ""
+    readonly property string sentenceFallback: backend.status !== "missing" ? ""
+        : sentenceLookup?.term === backend.word ? sentenceLookup.meaning : backend.savedContextDefinition
     property string sentenceError: ""
     readonly property bool recentPage: currentPage === "dictionary" && !sentenceMode && backend.status === "idle"
     readonly property bool usesPanelScrolling: currentPage === "wordbook" || recentPage
+    onSentenceFallbackChanged: {
+        if (sentenceFallback && sentenceLookup?.term === backend.word)
+            backend.rememberContextDefinition(backend.word, sentenceFallback)
+    }
     property color accentColor: theme.accent
     property color textPrimary: "#e9e9ec"
     property color textSecondary: "#9898a2"

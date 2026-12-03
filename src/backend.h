@@ -43,6 +43,7 @@ class Backend : public QObject {
     Q_PROPERTY(int frequencyYear READ frequencyYear CONSTANT)
     Q_PROPERTY(bool scanningWordForms READ scanningWordForms NOTIFY scanningWordFormsChanged)
     Q_PROPERTY(QVariantList dictionarySenses READ dictionarySenses NOTIFY dictionarySensesChanged)
+    Q_PROPERTY(QString savedContextDefinition READ savedContextDefinition NOTIFY dictionarySensesChanged)
     Q_PROPERTY(QVariantList notebook READ notebook NOTIFY notebookChanged)
     Q_PROPERTY(bool checkingForUpdates READ checkingForUpdates NOTIFY updateCheckChanged)
     Q_PROPERTY(QString updateStatus READ updateStatus NOTIFY updateCheckChanged)
@@ -79,6 +80,8 @@ public:
     QStringList history() const { return m_history; }
     QVariantList notebook() const { return m_notebook; }
     QVariantList dictionarySenses() const;
+    QString savedContextDefinition() const;
+    Q_INVOKABLE bool rememberContextDefinition(const QString &word, const QString &definition);
 
     bool checkingForUpdates() const { return m_releaseCheck != nullptr; }
     QString updateStatus() const { return m_updateStatus; }

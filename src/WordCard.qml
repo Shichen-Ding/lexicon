@@ -141,7 +141,8 @@ Rectangle {
                     Label {
                         Layout.fillWidth: true
                         visible: text.length > 0
-                        text: meaning.modelData.partOfSpeech
+                        text: meaning.modelData.contextualDefinition ? qsTr("AI definition in context")
+                        : meaning.modelData.partOfSpeech
                         textFormat: Text.PlainText
                         color: theme.accent
                     }

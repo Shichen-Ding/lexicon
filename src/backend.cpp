@@ -1542,7 +1542,8 @@ bool Backend::writeSentence(const QString &word, const QString &partOfSpeech,
         } else if (source.isEmpty() || entry.value("source") == source) {
             return true;
         }
-        if (sentences.isEmpty() && !sense.contains("originalDefinition")) {
+        if (sentences.isEmpty() && !sense.contains("originalDefinition")
+            && !sense.value("contextualDefinition").toBool()) {
             senses.removeAt(index);
         } else {
             sense["sentences"] = sentences;
@@ -1626,6 +1627,8 @@ bool Backend::importNotebook(const QUrl &source)
                     sense["originalDefinition"] = incomingSense.value("originalDefinition");
                     sense["definition"] = incomingSense.value("definition");
                 }
+                if (incomingSense.value("contextualDefinition").toBool())
+                    sense["contextualDefinition"] = true;
                 sense["sentences"] = sentences;
                 *match = sense;
             }
@@ -1692,7 +1695,7 @@ bool Backend::deleteNotebookWord(const QString &word)
         QVariantList rewrites;
         for (const auto &value : entry.value("senses").toList()) {
             auto sense = value.toMap();
-            if (!sense.contains("originalDefinition"))
+            if (!sense.contains("originalDefinition") && !sense.value("contextualDefinition").toBool())
                 continue;
             sense.remove("recorded");
             sense["sentences"] = QStringList{};
@@ -1710,6 +1713,59 @@ QVariantList Backend::dictionarySenses() const
 {
     const qsizetype index = notebookWordIndex(m_savedRecords, m_word);
     return index < 0 ? QVariantList{} : m_savedRecords.at(index).toMap().value("senses").toList();
+}
+
+QString Backend::savedContextDefinition() const
+{
+    const auto senses = dictionarySenses();
+    for (auto it = senses.crbegin(); it != senses.crend(); ++it) {
+        const auto sense = it->toMap();
+        if (sense.value("contextualDefinition").toBool())
+            return sense.value("definition").toString();
+    }
+
+    // Older builds saved AI fallback sentences without a source or part of speech.
+    const auto index = notebookWordIndex(m_savedRecords, m_word);
+    if (index >= 0 && m_savedRecords.at(index).toMap().value("source").toString().isEmpty()) {
+        for (auto it = senses.crbegin(); it != senses.crend(); ++it) {
+            const auto sense = it->toMap();
+            if (sense.value("partOfSpeech").toString().isEmpty()
+                && !sense.value("sentences").toStringList().isEmpty()
+                && !sense.contains("originalDefinition"))
+                return sense.value("definition").toString();
+        }
+    }
+    return {};
+}
+
+bool Backend::rememberContextDefinition(const QString &word, const QString &definition)
+{
+    const QString headword = word.simplified();
+    const QString meaning = definition.trimmed();
+    if (headword.isEmpty() || meaning.isEmpty())
+        return false;
+
+    return updateNotebook([&](QVariantList &updated) {
+        const qsizetype index = notebookWordIndex(updated, headword);
+        auto entry = index < 0 ? QVariantMap{{"word", headword}} : updated.at(index).toMap();
+        auto senses = entry.value("senses").toList();
+        auto existing = std::find_if(senses.begin(), senses.end(), [&](const QVariant &value) {
+            const auto sense = value.toMap();
+            return sense.value("partOfSpeech").toString().isEmpty() && sense.value("definition") == meaning;
+        });
+
+        QVariantMap sense{{"definition", meaning}, {"partOfSpeech", QString{}}, {"sentences", QStringList{}}};
+        if (existing != senses.end()) {
+            sense = existing->toMap();
+            if (sense.value("contextualDefinition").toBool() && std::next(existing) == senses.end())
+                return true;
+            senses.erase(existing);
+        }
+        sense["contextualDefinition"] = true;
+        senses.append(sense);
+        storeNotebookSenses(updated, index, entry, senses, {});
+        return true;
+    });
 }
 
 void Backend::setSavedRecords(const QVariantList &records)
