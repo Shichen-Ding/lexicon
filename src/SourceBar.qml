@@ -11,13 +11,23 @@ Flow {
     property color hint: "#9898a2"
     property color line: "#2a2a33"
     property color accent: theme.accent
+    property bool showingAiDefinition: false
+    property bool aiDefinitionAvailable: false
+    signal dictionarySelected(string source)
+    signal aiDefinitionSelected()
 
     Repeater {
-        model: backend.sources
+        model: Array.from(backend.sources).concat([{ id: "ai", name: qsTr("AI Definition") }])
 
         delegate: Rectangle {
             id: chip
-            readonly property bool active: backend.source === modelData.id
+            readonly property bool ai: modelData.id === "ai"
+            readonly property bool active: ai ? root.showingAiDefinition
+                : !root.showingAiDefinition && backend.source === modelData.id
+            enabled: !ai || root.aiDefinitionAvailable
+            opacity: enabled ? 1 : 0.55
+            Accessible.role: Accessible.Button
+            Accessible.name: label.text
             width: label.implicitWidth + 26
             height: 30
             radius: Math.min(8, theme.radius)
@@ -39,7 +49,12 @@ Flow {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: backend.source = modelData.id
+                onClicked: {
+                    if (chip.ai)
+                        root.aiDefinitionSelected()
+                    else
+                        root.dictionarySelected(modelData.id)
+                }
             }
         }
     }

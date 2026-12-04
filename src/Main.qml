@@ -40,13 +40,20 @@ ApplicationWindow {
     property string submittedSentence: ""
     property var sentenceTerms: []
     property var sentenceLookup: null
-    readonly property string sentenceFallback: backend.status !== "missing" ? ""
-        : sentenceLookup?.term === backend.word ? sentenceLookup.meaning : backend.savedContextDefinition
+    property string definitionSourceChoice: ""
+    readonly property string contextualDefinition: sentenceLookup?.term === backend.word
+        ? (sentenceLookup?.meaning ?? "") : backend.savedContextDefinition
+    readonly property bool aiDefinitionAvailable: !!contextualDefinition
+        && (backend.status === "found" || backend.status === "missing")
+    readonly property string sentenceFallback: aiDefinitionAvailable
+        && (definitionSourceChoice === "ai"
+            || (definitionSourceChoice === "" && backend.status === "missing"))
+        ? contextualDefinition : ""
     property string sentenceError: ""
     readonly property bool recentPage: currentPage === "dictionary" && !sentenceMode && backend.status === "idle"
     readonly property bool usesPanelScrolling: currentPage === "wordbook" || recentPage
     onSentenceFallbackChanged: {
-        if (sentenceFallback && sentenceLookup?.term === backend.word)
+        if (sentenceFallback && backend.status === "missing" && sentenceLookup?.term === backend.word)
             backend.rememberContextDefinition(backend.word, sentenceFallback)
     }
     property color accentColor: theme.accent
@@ -256,6 +263,7 @@ ApplicationWindow {
         word = (word || "").trim()
         if (word.length === 0)
             return
+        definitionSourceChoice = ""
         sentenceLookup = contextMeaning ? { term: word, meaning: contextMeaning } : null
         currentPage = "dictionary"
         sentenceMode = false
@@ -281,10 +289,15 @@ ApplicationWindow {
             search.focusField()
     }
 
+    function selectDictionarySource(source) {
+        definitionSourceChoice = "dictionary"
+        backend.source = source
+    }
+
     function chooseSource(index) {
         const list = backend.sources
         if (index >= 0 && index < list.length)
-            backend.source = list[index].id
+            selectDictionarySource(list[index].id)
     }
 
     Repeater {
@@ -617,6 +630,10 @@ ApplicationWindow {
 
                     SourceBar {
                         width: parent.width
+                        showingAiDefinition: !!win.sentenceFallback
+                        aiDefinitionAvailable: win.aiDefinitionAvailable
+                        onDictionarySelected: (source) => win.selectDictionarySource(source)
+                        onAiDefinitionSelected: win.definitionSourceChoice = "ai"
                         visible: !win.sentenceMode
                         hint: win.textSecondary
                         line: win.lineColor
@@ -888,7 +905,7 @@ ApplicationWindow {
                         Column {
                             width: parent.width
                             spacing: 12
-                            visible: backend.status === "missing"
+                            visible: backend.status === "missing" || !!win.sentenceFallback
 
                             Text {
                                 width: parent.width
@@ -941,7 +958,7 @@ ApplicationWindow {
 
                             Text {
                                 width: parent.width
-                                visible: !backend.spellingHint.length && (!win.sentenceFallback
+                                visible: backend.status === "missing" && !backend.spellingHint.length && (!win.sentenceFallback
                                     || backend.phraseMatches.length > 0 || backend.lookingForPhraseMatches)
                                 text: backend.phraseMatches.length ? qsTr("Possible matches")
                                     : backend.lookingForPhraseMatches ? qsTr("Looking for possible matches…")
@@ -954,7 +971,7 @@ ApplicationWindow {
 
                             Text {
                                 width: parent.width
-                                visible: backend.spellingHint.length > 0
+                                visible: backend.status === "missing" && backend.spellingHint.length > 0
                                 text: qsTr("Did you mean: %1").arg(
                                     '<a href="correction"><i>' + backend.spellingHint + '</i></a>')
                                 textFormat: Text.StyledText
@@ -968,7 +985,7 @@ ApplicationWindow {
                             }
 
                             Repeater {
-                                model: backend.phraseMatches
+                                model: backend.status === "missing" ? backend.phraseMatches : []
                                 delegate: ItemDelegate {
                                     ClickCursor {}
                                     id: phraseMatch
@@ -1042,7 +1059,7 @@ ApplicationWindow {
                         Column {
                             width: parent.width
                             spacing: win.compact ? 18 : 30
-                            visible: backend.status === "found"
+                            visible: backend.status === "found" && !win.sentenceFallback
 
                             Column {
                                 width: parent.width
