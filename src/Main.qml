@@ -46,7 +46,8 @@ ApplicationWindow {
     readonly property string contextualDefinition: hasSentenceContext
         ? sentenceLookup.meaning : backend.savedContextDefinition
     readonly property bool aiDefinitionAvailable: !!contextualDefinition
-        && (hasSentenceContext || backend.status === "missing")
+        && (hasSentenceContext ? search.field.text.trim() === sentenceLookup.sentence.trim()
+                               : backend.status === "missing")
     readonly property string sentenceFallback: aiDefinitionAvailable
         && (definitionSourceChoice === "ai"
             || definitionSourceChoice === "")
@@ -302,7 +303,8 @@ ApplicationWindow {
         if (word.length === 0)
             return
         definitionSourceChoice = ""
-        sentenceLookup = contextMeaning ? { term: word, meaning: contextMeaning } : null
+        sentenceLookup = contextMeaning
+            ? { term: word, meaning: contextMeaning, sentence: submittedSentence } : null
         currentPage = "dictionary"
         sentenceMode = false
         search.setText(contextMeaning ? sentenceInput.text : word)
@@ -727,8 +729,10 @@ ApplicationWindow {
                         showingAiDefinition: !!win.sentenceFallback
                         showAiBack: !!win.sentenceLookup && win.sentenceTerms.length > 0
                         onAiBackRequested: {
-                            search.setText(win.submittedSentence)
+                            const edited = search.field.text !== win.submittedSentence
                             win.setSentenceMode(true)
+                            if (edited)
+                                win.analyzeSentence(false)
                         }
                         aiDefinitionAvailable: win.aiDefinitionAvailable
                         onDictionarySelected: (source) => win.selectDictionarySource(source)
@@ -736,6 +740,19 @@ ApplicationWindow {
                         visible: !win.sentenceMode
                         hint: win.textSecondary
                         line: win.lineColor
+                    }
+
+                    Button {
+                        ClickCursor {}
+                        text: qsTr("Regenerate AI definition")
+                        flat: true
+                        visible: !win.sentenceMode && win.hasSentenceContext
+                        enabled: !win.analyzingSentence && !notebook.modelSettings.busy
+                            && !!search.field.text.trim()
+                        onClicked: {
+                            win.setSentenceMode(true)
+                            win.analyzeSentence(true)
+                        }
                     }
                 }
             }
