@@ -524,6 +524,17 @@ ApplicationWindow {
                                 radius: Math.min(12, theme.radius)
                                 border.color: sentenceInput.activeFocus ? win.accentColor : win.lineColor
 
+                                Image {
+                                    id: sentenceWand
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: 16
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 19
+                                    height: 19
+                                    opacity: 0.65
+                                    source: "qrc:/icons/wand.svg"
+                                }
+
                                 Label {
                                     anchors.left: parent.left
                                     anchors.leftMargin: sentenceInput.leftPadding
@@ -548,7 +559,7 @@ ApplicationWindow {
                                 topInset: 0
                                 topPadding: Math.max(0, (sentenceField.height - sentenceFontMetrics.height) / 2)
                                 bottomPadding: topPadding
-                                leftPadding: 16
+                                leftPadding: sentenceWand.x + sentenceWand.width + 12
                                 rightPadding: 16
                                 font: search.field.font
                                 wrapMode: TextEdit.Wrap
