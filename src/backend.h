@@ -135,8 +135,9 @@ public:
     Q_INVOKABLE void saveWritingProvider(const QString &endpoint, const QString &model);
     Q_INVOKABLE void loadWritingKey(const QString &endpoint);
     Q_INVOKABLE void saveWritingKey(const QString &endpoint, const QString &key);
+    Q_INVOKABLE bool restoreSentenceAnalysis(const QString &sentence);
     Q_INVOKABLE void analyzeSentence(const QString &sentence, const QString &endpoint,
-                                     const QString &model, const QString &apiKey);
+                                     const QString &model, const QString &apiKey, bool regenerate = false);
     Q_INVOKABLE void refineDefinition(int id, const QString &word, const QString &partOfSpeech,
                                       const QString &originalDefinition, const QString &displayedDefinition,
                                       const QString &source, const QString &endpoint,

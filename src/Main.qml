@@ -39,6 +39,7 @@ ApplicationWindow {
     property bool analyzingSentence: false
     property string submittedSentence: ""
     property var sentenceTerms: []
+    property bool hasSentenceAnalysis: false
     property var sentenceLookup: null
     property string definitionSourceChoice: ""
     readonly property string contextualDefinition: sentenceLookup?.term === backend.word
@@ -233,18 +234,21 @@ ApplicationWindow {
         sentenceField.contentItem.contentY = 0
     }
 
-    function analyzeSentence() {
+    function analyzeSentence(regenerate) {
+        submittedSentence = sentenceInput.text
+        if (!regenerate && backend.restoreSentenceAnalysis(submittedSentence)) {
+            scroll.contentItem.contentY = 0
+            return
+        }
         const provider = notebook.modelSettings
         if (!provider.modelReady())
             return
-        submittedSentence = sentenceInput.text
         analyzingSentence = true
         Qt.callLater(win.showSentenceStart)
         sentenceError = ""
-        sentenceTerms = []
         scroll.contentItem.contentY = 0
         backend.analyzeSentence(submittedSentence, provider.provider.endpoint,
-                                provider.provider.model, provider.apiKey)
+                                provider.provider.model, provider.apiKey, regenerate)
     }
 
     Connections {
@@ -253,7 +257,10 @@ ApplicationWindow {
             win.analyzingSentence = false
             if (sentenceInput.text !== win.submittedSentence)
                 return
-            win.sentenceTerms = items
+            if (!error) {
+                win.sentenceTerms = items
+                win.hasSentenceAnalysis = true
+            }
             win.sentenceError = error
             Qt.callLater(win.showSentenceStart)
         }
@@ -596,6 +603,7 @@ ApplicationWindow {
                                 readOnly: win.analyzingSentence
                                 onTextChanged: {
                                     win.sentenceTerms = []
+                                    win.hasSentenceAnalysis = false
                                     win.sentenceError = ""
                                 }
                             }
@@ -620,12 +628,37 @@ ApplicationWindow {
                         }
                     }
 
-                    Button {
+                    Flow {
+                        width: parent.width
+                        spacing: 8
                         visible: win.sentenceMode
+
+                        Button {
+                            ClickCursor {}
+                            text: win.analyzingSentence ? qsTr("Analyzing…") : qsTr("Analyze sentence")
+                            enabled: !notebook.modelSettings.busy && sentenceInput.text.trim().length > 0
+                            onClicked: win.analyzeSentence(false)
+                        }
+
+                        Button {
+                            ClickCursor {}
+                            text: qsTr("Regenerate")
+                            visible: win.hasSentenceAnalysis
+                            enabled: !notebook.modelSettings.busy
+                            flat: true
+                            onClicked: win.analyzeSentence(true)
+                        }
+                    }
+
+                    Button {
                         ClickCursor {}
-                        text: win.analyzingSentence ? qsTr("Analyzing…") : qsTr("Analyze sentence")
-                        enabled: !notebook.modelSettings.busy && sentenceInput.text.trim().length > 0
-                        onClicked: win.analyzeSentence()
+                        text: qsTr("Back to AI results")
+                        visible: !win.sentenceMode && !!win.sentenceLookup && win.sentenceTerms.length > 0
+                        flat: true
+                        onClicked: {
+                            search.setText(win.submittedSentence)
+                            win.setSentenceMode(true)
+                        }
                     }
 
                     SourceBar {
@@ -742,8 +775,9 @@ ApplicationWindow {
                         Label {
                             width: parent.width
                             visible: text.length > 0
-                            text: win.sentenceError
-                            color: "#ff9ba0"
+                            text: win.sentenceError || (win.hasSentenceAnalysis && !win.sentenceTerms.length
+                                ? qsTr("No useful terms found.") : "")
+                            color: win.sentenceError ? "#ff9ba0" : win.textSecondary
                             textFormat: Text.PlainText
                             wrapMode: Text.Wrap
                         }
