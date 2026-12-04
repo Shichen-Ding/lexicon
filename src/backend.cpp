@@ -26,6 +26,7 @@
 #include <QUrl>
 #include <algorithm>
 #include <memory>
+#include <limits>
 #include <utility>
 
 #ifdef Q_OS_WIN
@@ -98,6 +99,69 @@ bool usefulSentenceTerm(const QString &term)
     };
     static const QRegularExpression affix(QStringLiteral(R"(\A[-‐‑–—]|[-‐‑–—]\z)"));
     return !term.isEmpty() && !standaloneStopWords.contains(term.toCaseFolded()) && !affix.match(term).hasMatch();
+}
+
+QSet<QString> contextKeywords(const QString &text)
+{
+    static const QRegularExpression token(QStringLiteral(R"(\p{L}{4,})"));
+    static const QRegularExpression suffix(QStringLiteral(R"((ing|ed|s)\z)"));
+    static const QSet<QString> ignored{
+        "about", "after", "also", "another", "been", "being", "from", "have", "into", "more",
+        "only", "some", "someone", "something", "than", "that", "their", "them", "then", "there",
+        "these", "they", "this", "those", "used", "very", "what", "when", "where", "which",
+        "while", "will", "would", "your"
+    };
+    QSet<QString> words;
+    auto matches = token.globalMatch(text.toCaseFolded());
+    while (matches.hasNext()) {
+        auto word = matches.next().captured();
+        if (ignored.contains(word))
+            continue;
+        if (word == "beginning" || word.startsWith("start"))
+            word = "begin";
+        else if (word.size() > 4)
+            word.remove(suffix);
+        words.insert(word);
+    }
+    return words;
+}
+
+struct ContextMatch {
+    int score = std::numeric_limits<int>::min();
+    QVariantMap entry;
+};
+
+ContextMatch rankContextEntries(const QString &word, const QVariantList &entries,
+                                const QString &meaning, const QString &sentence)
+{
+    const auto headwordTerms = contextKeywords(word);
+    const auto gloss = contextKeywords(meaning) - headwordTerms;
+    const auto context = contextKeywords(sentence) - headwordTerms - gloss;
+    static const QRegularExpression domainLabel(QStringLiteral(R"(^\s*\(([^)]+)\))"));
+    ContextMatch best;
+    for (const auto &value : entries) {
+        const auto entry = value.toMap();
+        for (const auto &senseValue : entry.value("senses").toList()) {
+            const auto sense = senseValue.toMap();
+            const auto definition = sense.value("definition").toString();
+            const auto tokens = contextKeywords(definition) - headwordTerms;
+            const auto examples = contextKeywords(sense.value("examples").toStringList().join(' '));
+            const auto overlap = tokens & gloss;
+            const auto contextualOverlap = (tokens | examples) & context;
+            const auto domain = domainLabel.match(definition);
+            const bool unrelatedDomain = domain.hasMatch()
+                && (contextKeywords(domain.captured(1)) & (gloss | context)).isEmpty();
+
+            const int score = 12 * int(overlap.size()) + 4 * int(((examples & gloss) - overlap).size())
+                + 2 * int(contextualOverlap.size()) - int((tokens - gloss - context).size())
+                - (unrelatedDomain ? 6 : 0);
+            if (score > best.score) {
+                best = {score, entry};
+                best.entry["senses"] = QVariantList{senseValue};
+            }
+        }
+    }
+    return best;
 }
 
 const QVariantMap defaultShortcuts{
@@ -351,7 +415,8 @@ void Backend::setSource(const QString &source)
         fetch(m_word, {}, m_spellingHint);
 }
 
-void Backend::search(const QString &text, const QString &source)
+void Backend::search(const QString &text, const QString &source,
+                     const QString &contextMeaning, const QString &sentence)
 {
     const QString word = text.simplified();
     clearSuggestions();
@@ -368,6 +433,10 @@ void Backend::search(const QString &text, const QString &source)
         m_error.clear();
         setStatus("idle");
         emit resultChanged();
+        return;
+    }
+    if (source.isEmpty() && !contextMeaning.isEmpty()) {
+        fetch(word, {}, {}, contextMeaning, sentence);
         return;
     }
     QVariantList legacySenses;
@@ -408,7 +477,7 @@ void Backend::retry()
 }
 
 void Backend::fetch(const QString &word, const QVariantList &legacySenses,
-                    const QString &spellingHint)
+                    const QString &spellingHint, const QString &contextMeaning, const QString &sentence)
 {
     cancelReply(m_reply);
     cancelReply(m_phraseReply);
@@ -429,6 +498,11 @@ void Backend::fetch(const QString &word, const QVariantList &legacySenses,
         const QVariantMap sense{{"definition", localDefinition.value()}};
         showEntries(word, {QVariantMap{{"partOfSpeech", "phrase"},
                                       {"senses", QVariantList{sense}}}});
+        return;
+    }
+
+    if (!contextMeaning.isEmpty()) {
+        fetchContextSources(word, contextMeaning, sentence, request);
         return;
     }
 
@@ -526,6 +600,53 @@ void Backend::showEntries(const QString &word, const QVariantList &entries)
     addToHistory({word});
     setStatus("found");
     emit resultChanged();
+}
+
+QVariantMap Backend::closestContextEntry(const QString &word, const QVariantList &entries,
+                                          const QString &meaning, const QString &sentence) const
+{
+    return rankContextEntries(word, entries, meaning, sentence).entry;
+}
+
+void Backend::fetchContextSources(const QString &word, const QString &meaning,
+                                   const QString &sentence, quint64 request)
+{
+    const auto sources = Dictionary::sources();
+    const auto answers = std::make_shared<QMap<QString, QVariantList>>();
+    for (const auto &source : sources) {
+        QNetworkRequest lookup{QUrl(Dictionary::url(source.id, word))};
+        lookup.setHeader(QNetworkRequest::UserAgentHeader,
+                         "lexicon/" + QCoreApplication::applicationVersion() + " (Omarchy)");
+        lookup.setTransferTimeout(4500);
+        auto *reply = m_network.get(lookup);
+        connect(reply, &QNetworkReply::finished, this,
+                [this, reply, request, word, meaning, sentence, sourceId = source.id, answers, sources] {
+            reply->deleteLater();
+            if (request != m_request)
+                return;
+            answers->insert(sourceId, reply->error() == QNetworkReply::NoError
+                ? Dictionary::parse(sourceId, word, reply->readAll()) : QVariantList{});
+            if (answers->size() != sources.size())
+                return;
+
+            ContextMatch best;
+            QString bestSource;
+            for (const auto &source : sources) {
+                const auto match = rankContextEntries(word, answers->value(source.id), meaning, sentence);
+                if (!match.entry.isEmpty() && (match.score > best.score
+                    || (match.score == best.score && source.id == "cambridge"))) {
+                    best = match;
+                    bestSource = source.id;
+                }
+            }
+            if (bestSource.isEmpty()) {
+                showMissing(word);
+                return;
+            }
+            changeSource(bestSource);
+            showEntries(word, answers->value(bestSource));
+        });
+    }
 }
 
 void Backend::lookInOtherDictionaries(const QString &word)

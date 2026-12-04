@@ -277,7 +277,7 @@ ApplicationWindow {
         currentPage = "dictionary"
         sentenceMode = false
         search.setText(contextMeaning ? sentenceInput.text : word)
-        backend.search(word, source || "")
+        backend.search(word, source || "", contextMeaning || "", contextMeaning ? submittedSentence : "")
     }
 
     function dismissToolbarFocus(position) {

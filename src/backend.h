@@ -116,7 +116,10 @@ public:
     void setAccentOverride(const QString &color);
     void setSource(const QString &source);
 
-    Q_INVOKABLE void search(const QString &text, const QString &source = {});
+    Q_INVOKABLE void search(const QString &text, const QString &source = {},
+                            const QString &contextMeaning = {}, const QString &sentence = {});
+    Q_INVOKABLE QVariantMap closestContextEntry(const QString &word, const QVariantList &entries,
+                                                const QString &meaning, const QString &sentence) const;
     Q_INVOKABLE void searchOriginalSpelling();
     Q_INVOKABLE void retry();
     Q_INVOKABLE void updateSuggestions(const QString &text);
@@ -200,7 +203,9 @@ signals:
 
 private:
     bool changeSource(const QString &source);
-    void fetch(const QString &word, const QVariantList &legacySenses = {}, const QString &spellingHint = {});
+    void fetch(const QString &word, const QVariantList &legacySenses = {}, const QString &spellingHint = {},
+               const QString &contextMeaning = {}, const QString &sentence = {});
+    void fetchContextSources(const QString &word, const QString &meaning, const QString &sentence, quint64 request);
     void showEntries(const QString &word, const QVariantList &entries);
     bool saveRefinedDefinition(const QString &word, const QString &partOfSpeech,
                                const QString &originalDefinition, const QString &definition,

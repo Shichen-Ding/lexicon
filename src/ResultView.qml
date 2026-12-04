@@ -28,50 +28,12 @@ Column {
     property bool showAllDefinitions: false
     readonly property int definitionCount: entries.reduce((count, entry) => count + entry.senses.length, 0)
     readonly property bool canFocusDefinition: contextMeaning.length > 0 && definitionCount > 1
-    readonly property var bestEntry: canFocusDefinition ? closestContextEntry() : null
+    readonly property var bestEntry: canFocusDefinition
+        ? backend.closestContextEntry(word, entries, contextMeaning, contextSentence) : null
     readonly property var displayedEntries: bestEntry && !showAllDefinitions ? [bestEntry] : entries
 
     onWordChanged: showAllDefinitions = false
     onContextMeaningChanged: showAllDefinitions = false
-
-    function keywords(text) {
-        const stopWords = new Set(["about", "after", "also", "another", "been", "being", "from",
-            "have", "into", "more", "only", "some", "someone", "something", "than", "that",
-            "their", "them", "then", "there", "these", "they", "this", "those", "used", "very",
-            "what", "when", "where", "which", "while", "will", "with", "would", "your"])
-        const words = text.toLowerCase().match(/[a-z]{4,}/g) || []
-        return new Set(words.filter(word => !stopWords.has(word))
-            .map(word => word.length > 4 ? word.replace(/(ing|ed|s)$/, "") : word))
-    }
-
-    function closestContextEntry() {
-        const glossWords = keywords(contextMeaning)
-        const sentenceWords = keywords(contextSentence)
-        for (const term of keywords(word)) {
-            glossWords.delete(term)
-            sentenceWords.delete(term)
-        }
-        let best = null
-        let bestScore = -1
-        for (const entry of entries) {
-            for (const sense of entry.senses) {
-                const definitionWords = keywords(sense.definition)
-                const exampleWords = keywords((sense.examples || []).join(" "))
-                let score = 0
-                for (const term of glossWords)
-                    score += definitionWords.has(term) ? 4 : exampleWords.has(term) ? 2 : 0
-                for (const term of sentenceWords) {
-                    if (!glossWords.has(term))
-                        score += definitionWords.has(term) || exampleWords.has(term) ? 1 : 0
-                }
-                if (score > bestScore) {
-                    bestScore = score
-                    best = Object.assign({}, entry, { senses: [sense] })
-                }
-            }
-        }
-        return best
-    }
 
     readonly property var pronunciations: {
         const out = []
