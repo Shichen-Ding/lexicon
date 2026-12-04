@@ -4,6 +4,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QLockFile>
+#include <QFileSystemWatcher>
 #include <QProcess>
 #include <memory>
 #include <QNetworkAccessManager>
@@ -330,6 +331,9 @@ private:
     QSettings m_savedFrequencies;
     QSettings m_savedLinks;
     QSettings m_writingSettings;
+    QSettings m_dictionarySettings;
+    QFileSystemWatcher m_dictionarySettingsWatcher;
+    void reloadDictionarySettings();
     QStringList m_wordsToScan;
     bool m_scanningWordForms = false;
     QSet<QString> m_wordFormFailures;

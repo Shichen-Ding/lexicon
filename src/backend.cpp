@@ -364,11 +364,20 @@ Backend::Backend(const QString &stateDirectory, QObject *parent)
       m_savedFrequencies(m_stateDirectory + "/notebook-frequency.ini", QSettings::IniFormat),
       m_savedLinks(m_stateDirectory + "/notebook-links.ini", QSettings::IniFormat),
       m_writingSettings(m_stateDirectory + "/writing-notebook.ini", QSettings::IniFormat),
+      m_dictionarySettings(m_stateDirectory + "/dictionaries.ini", QSettings::IniFormat),
       m_network(this)
 {
     for (const auto &source : Dictionary::sources())
         m_sources << QVariantMap{{"id", source.id}, {"name", source.name}};
     loadState();
+    if (!m_dictionarySettings.contains("legacyDisabled")) {
+        m_dictionarySettings.setValue("legacyDisabled", m_disabledSources.values());
+        m_dictionarySettings.sync();
+    }
+    reloadDictionarySettings();
+    m_dictionarySettingsWatcher.addPath(m_stateDirectory);
+    connect(&m_dictionarySettingsWatcher, &QFileSystemWatcher::directoryChanged,
+            this, &Backend::reloadDictionarySettings);
     loadWhatsNew();
     loadShortcuts();
     QVariantList records;
@@ -458,16 +467,27 @@ void Backend::setDictionaryEnabled(const QString &source, bool enabled)
     const auto dictionaries = Dictionary::sources();
     const bool known = std::any_of(dictionaries.cbegin(), dictionaries.cend(),
         [&source](const auto &dictionary) { return dictionary.id == source; });
-    if (!known || enabled == !m_disabledSources.contains(source))
+    if (!known)
         return;
-    if (enabled)
-        m_disabledSources.remove(source);
-    else
-        m_disabledSources.insert(source);
+    m_dictionarySettings.setValue("enabled/" + source, enabled);
+    reloadDictionarySettings();
+}
+
+void Backend::reloadDictionarySettings()
+{
+    m_dictionarySettings.sync();
+    const auto legacyDisabled = m_dictionarySettings.value("legacyDisabled").toStringList();
+    QSet<QString> disabled;
+    for (const auto &source : Dictionary::sources()) {
+        if (!m_dictionarySettings.value("enabled/" + source.id, !legacyDisabled.contains(source.id)).toBool())
+            disabled.insert(source.id);
+    }
+    if (disabled == m_disabledSources)
+        return;
+    m_disabledSources = disabled;
 
     const QString previous = m_source;
     ensureEnabledSource();
-    saveState();
     emit enabledSourcesChanged();
     if (previous != m_source)
         emit sourceChanged();

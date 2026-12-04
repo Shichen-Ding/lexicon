@@ -238,6 +238,26 @@ private slots:
         QCOMPARE(reopened.source(), QString("wordnet"));
     }
 
+    void dictionaryChoicesSurviveWritesFromOtherWindows()
+    {
+        QTemporaryDir dir;
+        write(dir.path() + "/state.json",
+              R"({"source":"freedictionary","disabledDictionaries":["cambridge"]})");
+        Backend first(dir.path());
+        Backend second(dir.path());
+        first.setDictionaryEnabled("freedictionary", false);
+        second.setFontSizePercent(110);
+        second.setDictionaryEnabled("wordnet", false);
+
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.source(), QString("wiktionary"));
+        const auto enabled = reopened.enabledSources();
+        QCOMPARE(enabled.size(), 1);
+        QCOMPARE(enabled.first().toMap().value("id").toString(), QString("wiktionary"));
+        QTRY_COMPARE(second.enabledSources(), enabled);
+        QTRY_COMPARE(first.enabledSources(), enabled);
+    }
+
     void backendReadsHistory()
     {
         QTemporaryDir dir;
