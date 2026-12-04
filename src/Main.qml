@@ -1144,6 +1144,9 @@ ApplicationWindow {
                                 compact: win.compact
                                 word: backend.word
                                 entries: backend.entries
+                                contextMeaning: win.sentenceLookup?.term === backend.word
+                                    ? win.sentenceLookup.meaning : ""
+                                contextSentence: contextMeaning ? win.submittedSentence : ""
                                 linkTargets: notebook.linkTargets
                                 linkSignature: notebook.linkSignature
                                 onWordLinkActivated: (word) => linkedWordDrawer.showWord(word)
