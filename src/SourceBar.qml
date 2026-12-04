@@ -14,7 +14,10 @@ Flow {
     property bool showingAiDefinition: false
     property bool aiDefinitionAvailable: false
     property bool showAiBack: false
+    property bool showAiRegenerate: false
+    property bool aiRegenerateEnabled: false
     signal aiBackRequested()
+    signal aiRegenerateRequested()
     signal dictionarySelected(string source)
     signal aiDefinitionSelected()
 
@@ -30,6 +33,25 @@ Flow {
         Accessible.name: qsTr("Back to AI results")
         ClickCursor {}
         onClicked: root.aiBackRequested()
+    }
+
+    ToolButton {
+        visible: root.showAiRegenerate
+        enabled: root.aiRegenerateEnabled
+        width: 30
+        height: 30
+        padding: 4
+        icon.source: "qrc:/icons/update.svg"
+        icon.width: 20
+        icon.height: 20
+        display: AbstractButton.IconOnly
+        Accessible.name: qsTr("Regenerate AI definition")
+        ClickCursor {}
+        HoverTip {
+            text: parent.Accessible.name
+            visible: parent.hovered
+        }
+        onClicked: root.aiRegenerateRequested()
     }
 
     Repeater {

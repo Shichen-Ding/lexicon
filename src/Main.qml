@@ -47,10 +47,10 @@ ApplicationWindow {
         ? sentenceLookup.meaning : backend.savedContextDefinition
     readonly property bool aiDefinitionAvailable: !!contextualDefinition
         && (hasSentenceContext ? search.field.text.trim() === sentenceLookup.sentence.trim()
-                               : backend.status === "missing")
+                               : backend.status !== "idle")
     readonly property string sentenceFallback: aiDefinitionAvailable
         && (definitionSourceChoice === "ai"
-            || definitionSourceChoice === "")
+            || (definitionSourceChoice === "" && (hasSentenceContext || backend.status === "missing")))
         ? contextualDefinition : ""
     property string sentenceError: ""
     readonly property bool recentPage: currentPage === "dictionary" && !sentenceMode && backend.status === "idle"
@@ -735,6 +735,13 @@ ApplicationWindow {
                                 win.analyzeSentence(false)
                         }
                         aiDefinitionAvailable: win.aiDefinitionAvailable
+                        showAiRegenerate: win.hasSentenceContext
+                        aiRegenerateEnabled: !win.analyzingSentence && !notebook.modelSettings.busy
+                            && !!search.field.text.trim()
+                        onAiRegenerateRequested: {
+                            win.setSentenceMode(true)
+                            win.analyzeSentence(true)
+                        }
                         onDictionarySelected: (source) => win.selectDictionarySource(source)
                         onAiDefinitionSelected: win.definitionSourceChoice = "ai"
                         visible: !win.sentenceMode
@@ -742,25 +749,6 @@ ApplicationWindow {
                         line: win.lineColor
                     }
 
-                    ToolButton {
-                        ClickCursor {}
-                        display: AbstractButton.IconOnly
-                        icon.source: "qrc:/icons/update.svg"
-                        icon.width: 20
-                        icon.height: 20
-                        Accessible.name: qsTr("Regenerate AI definition")
-                        HoverTip {
-                            text: parent.Accessible.name
-                            visible: parent.hovered
-                        }
-                        visible: !win.sentenceMode && win.hasSentenceContext
-                        enabled: !win.analyzingSentence && !notebook.modelSettings.busy
-                            && !!search.field.text.trim()
-                        onClicked: {
-                            win.setSentenceMode(true)
-                            win.analyzeSentence(true)
-                        }
-                    }
                 }
             }
 
