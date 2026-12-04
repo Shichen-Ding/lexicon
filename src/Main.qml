@@ -689,11 +689,14 @@ ApplicationWindow {
                         }
                     }
 
-                    Button {
+                    ToolButton {
                         ClickCursor {}
-                        text: qsTr("Back to AI results")
+                        icon.source: "qrc:/icons/arrow-left.svg"
+                        icon.width: 20
+                        icon.height: 20
+                        display: AbstractButton.IconOnly
+                        Accessible.name: qsTr("Back to AI results")
                         visible: !win.sentenceMode && !!win.sentenceLookup && win.sentenceTerms.length > 0
-                        flat: true
                         onClicked: {
                             search.setText(win.submittedSentence)
                             win.setSentenceMode(true)
@@ -1166,6 +1169,7 @@ ApplicationWindow {
                             }
 
                             ResultView {
+                                id: dictionaryResult
                                 sentenceEditors: sharedSentenceEditors
                                 modelSettings: notebook.modelSettings
                                 width: parent.width
@@ -1183,6 +1187,15 @@ ApplicationWindow {
                                 surface: win.surfaceColor
                                 line: win.lineColor
                                 onLookupRequested: (word) => win.lookup(word)
+                            }
+
+                            Button {
+                                ClickCursor {}
+                                flat: true
+                                visible: dictionaryResult.canFocusDefinition
+                                text: dictionaryResult.showAllDefinitions ? qsTr("Show closest definition")
+                                    : qsTr("Show all definitions")
+                                onClicked: dictionaryResult.showAllDefinitions = !dictionaryResult.showAllDefinitions
                             }
 
                             Text {

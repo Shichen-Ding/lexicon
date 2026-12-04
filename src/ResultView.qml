@@ -109,19 +109,6 @@ Column {
         }
     }
 
-    Row {
-        width: parent.width
-        spacing: 8
-        visible: root.canFocusDefinition
-
-        Button {
-            ClickCursor {}
-            flat: true
-            text: root.showAllDefinitions ? qsTr("Show closest definition") : qsTr("Show all definitions")
-            onClicked: root.showAllDefinitions = !root.showAllDefinitions
-        }
-    }
-
     Repeater {
         model: root.displayedEntries
 
