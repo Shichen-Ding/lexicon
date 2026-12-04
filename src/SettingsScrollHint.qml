@@ -12,7 +12,7 @@ Item {
     anchors.bottom: parent.bottom
     anchors.bottomMargin: scrollView.bottomPadding
     width: scrollView.availableWidth
-    height: Math.min(34, scrollView.availableHeight)
+    height: Math.min(40, scrollView.availableHeight)
 
     readonly property Flickable viewport: scrollView.contentItem
     readonly property real bottomY: viewport
@@ -49,14 +49,14 @@ Item {
         objectName: "settingsScrollDown"
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        width: 28
-        height: 23
+        width: 36
+        height: 30
         padding: 0
         background: null
         display: AbstractButton.IconOnly
         icon.source: "qrc:/icons/chevron-down.svg"
-        icon.width: 14
-        icon.height: 14
+        icon.width: 20
+        icon.height: 20
         icon.color: "#b8b8c4"
         enabled: settingsScrollHint.canScrollDown
         Accessible.name: qsTr("Scroll down")
