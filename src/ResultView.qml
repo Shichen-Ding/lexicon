@@ -27,10 +27,10 @@ Column {
     property string contextSentence: ""
     property bool showAllDefinitions: false
     readonly property int definitionCount: entries.reduce((count, entry) => count + entry.senses.length, 0)
-    readonly property bool canFocusDefinition: contextMeaning.length > 0 && definitionCount > 1
-    readonly property var bestEntry: canFocusDefinition
+    readonly property bool canFocusDefinition: !!bestEntry?.senses
+    readonly property var bestEntry: contextMeaning.length > 0 && definitionCount > 1
         ? backend.closestContextEntry(word, entries, contextMeaning, contextSentence) : null
-    readonly property var displayedEntries: bestEntry && !showAllDefinitions ? [bestEntry] : entries
+    readonly property var displayedEntries: canFocusDefinition && !showAllDefinitions ? [bestEntry] : entries
 
     onWordChanged: showAllDefinitions = false
     onContextMeaningChanged: showAllDefinitions = false

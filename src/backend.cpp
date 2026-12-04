@@ -139,6 +139,7 @@ QSet<QString> contextKeywords(const QString &text)
 {
     static const QRegularExpression token(QStringLiteral(R"(\p{L}{4,})"));
     static const QRegularExpression suffix(QStringLiteral(R"((ing|ed|s)\z)"));
+    static const QRegularExpression additivePhrase(QStringLiteral(R"(\bas well\b)"));
     static const QSet<QString> ignored{
         "about", "after", "also", "another", "been", "being", "from", "have", "into", "more",
         "only", "some", "someone", "something", "than", "that", "their", "them", "then", "there",
@@ -146,13 +147,15 @@ QSet<QString> contextKeywords(const QString &text)
         "while", "will", "would", "your"
     };
     QSet<QString> words;
-    auto matches = token.globalMatch(text.toCaseFolded());
+    auto matches = token.globalMatch(text.toCaseFolded().replace(additivePhrase, "addition"));
     while (matches.hasNext()) {
         auto word = matches.next().captured();
         if (ignored.contains(word))
             continue;
         if (word == "beginning" || word.startsWith("start"))
             word = "begin";
+        else if (word == "besides" || word == "moreover" || word == "additionally")
+            word = "addition";
         else if (word.size() > 4)
             word.remove(suffix);
         words.insert(word);
@@ -178,11 +181,14 @@ ContextMatch rankContextEntries(const QString &word, const QVariantList &entries
         for (const auto &senseValue : entry.value("senses").toList()) {
             const auto sense = senseValue.toMap();
             const auto definition = sense.value("definition").toString();
-            const auto tokens = contextKeywords(definition) - headwordTerms;
+            const auto domain = domainLabel.match(definition);
+            const auto tokens = contextKeywords(definition.sliced(domain.hasMatch() ? domain.capturedEnd() : 0))
+                - headwordTerms;
             const auto examples = contextKeywords(sense.value("examples").toStringList().join(' '));
             const auto overlap = tokens & gloss;
+            if (overlap.isEmpty() || (overlap.size() == 1 && tokens.size() > 2 && gloss.size() > 1))
+                continue;
             const auto contextualOverlap = (tokens | examples) & context;
-            const auto domain = domainLabel.match(definition);
             const bool unrelatedDomain = domain.hasMatch()
                 && (contextKeywords(domain.captured(1)) & (gloss | context)).isEmpty();
 

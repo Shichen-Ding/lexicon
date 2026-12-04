@@ -258,6 +258,25 @@ private slots:
         QTRY_COMPARE(first.enabledSources(), enabled);
     }
 
+    void contextualLookupRequiresASimilarDictionaryDefinition()
+    {
+        const auto entry = [](const QString &partOfSpeech, const QString &definition) {
+            return QVariantMap{{"partOfSpeech", partOfSpeech},
+                               {"senses", QVariantList{QVariantMap{{"definition", definition}}}}};
+        };
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        const auto adverb = entry("adverb", "(idiomatic, informal) In addition, besides, also.");
+        const auto noun = entry("noun", "A man who does a particular type of work.");
+        const auto verb = entry("verb", "To staff or operate a place or station.");
+
+        QCOMPARE(backend.closestContextEntry("to boot", {adverb}, "As well.", "I have Hatsume to boot."), adverb);
+        QVERIFY(backend.closestContextEntry("man", {noun}, "Worked at or operated the counter.",
+                                            "He manned the counter.").isEmpty());
+        QCOMPARE(backend.closestContextEntry("man", {noun, verb}, "To staff or operate a station.",
+                                             "He manned the counter."), verb);
+    }
+
     void backendReadsHistory()
     {
         QTemporaryDir dir;

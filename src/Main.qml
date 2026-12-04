@@ -50,7 +50,7 @@ ApplicationWindow {
                                : backend.status !== "idle")
     readonly property string sentenceFallback: aiDefinitionAvailable
         && (definitionSourceChoice === "ai"
-            || (definitionSourceChoice === "" && (hasSentenceContext || backend.status === "missing")))
+            || (definitionSourceChoice === "" && backend.status === "missing"))
         ? contextualDefinition : ""
     property string sentenceError: ""
     readonly property bool recentPage: currentPage === "dictionary" && !sentenceMode && backend.status === "idle"
