@@ -219,12 +219,20 @@ ApplicationWindow {
         }
     }
 
+    function showSentenceStart() {
+        if (!sentenceMode || sentenceInput.text !== submittedSentence)
+            return
+        sentenceInput.cursorPosition = 0
+        sentenceField.contentItem.contentY = 0
+    }
+
     function analyzeSentence() {
         const provider = notebook.modelSettings
         if (!provider.modelReady())
             return
         submittedSentence = sentenceInput.text
         analyzingSentence = true
+        Qt.callLater(win.showSentenceStart)
         sentenceError = ""
         sentenceTerms = []
         scroll.contentItem.contentY = 0
@@ -240,6 +248,7 @@ ApplicationWindow {
                 return
             win.sentenceTerms = items
             win.sentenceError = error
+            Qt.callLater(win.showSentenceStart)
         }
     }
 
@@ -520,7 +529,9 @@ ApplicationWindow {
                         ScrollView {
                             id: sentenceField
                             Layout.fillWidth: true
-                            Layout.preferredHeight: search.implicitHeight
+                            Layout.preferredHeight: Math.min(search.implicitHeight + 2 * sentenceFontMetrics.lineSpacing,
+                                Math.max(search.implicitHeight, sentenceInput.contentHeight
+                                    + sentenceInput.topPadding + sentenceInput.bottomPadding))
                             visible: win.sentenceMode
                             clip: true
                             contentWidth: availableWidth
@@ -563,7 +574,7 @@ ApplicationWindow {
                                 Accessible.name: qsTr("Sentence to analyze")
                                 background: null
                                 topInset: 0
-                                topPadding: Math.max(0, (sentenceField.height - sentenceFontMetrics.height) / 2)
+                                topPadding: Math.max(0, (search.implicitHeight - sentenceFontMetrics.height) / 2)
                                 bottomPadding: topPadding
                                 leftPadding: sentenceWand.x + sentenceWand.width + 12
                                 rightPadding: 16
