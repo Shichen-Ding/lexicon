@@ -218,6 +218,7 @@ private:
     void applyAnswer(QNetworkReply *reply, quint64 request, const QString &word);
     void setStatus(const QString &status);
     void setSuggestions(const QStringList &suggestions);
+    QStringList savedContextSuggestions(const QString &query) const;
     void addToHistory(const QString &word);
     void mergeHistory(const QJsonObject &remote);
     void rebuildHistory();

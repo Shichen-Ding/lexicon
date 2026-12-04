@@ -178,6 +178,53 @@ void storeNotebookSenses(QVariantList &entries, qsizetype index, QVariantMap ent
     entries.prepend(entry);
 }
 
+QString contextDefinitionFor(const QVariantMap &entry)
+{
+    const auto senses = entry.value("senses").toList();
+    for (auto it = senses.crbegin(); it != senses.crend(); ++it) {
+        const auto sense = it->toMap();
+        if (sense.value("contextualDefinition").toBool())
+            return sense.value("definition").toString();
+    }
+
+    // Older builds saved AI fallback sentences without a source or part of speech.
+    if (entry.value("source").toString().isEmpty()) {
+        for (auto it = senses.crbegin(); it != senses.crend(); ++it) {
+            const auto sense = it->toMap();
+            if (sense.value("partOfSpeech").toString().isEmpty()
+                && !sense.value("sentences").toStringList().isEmpty()
+                && !sense.contains("originalDefinition"))
+                return sense.value("definition").toString();
+        }
+    }
+    return {};
+}
+
+void storeContextDefinition(QVariantList &entries, const QString &headword, const QString &meaning)
+{
+    const qsizetype index = notebookWordIndex(entries, headword);
+    const auto entry = index < 0 ? QVariantMap{{"word", headword}} : entries.at(index).toMap();
+    auto senses = entry.value("senses").toList();
+    QVariantMap context{{"definition", meaning}, {"partOfSpeech", QString{}}, {"sentences", QStringList{}}};
+    for (auto it = senses.begin(); it != senses.end();) {
+        const auto sense = it->toMap();
+        const bool contextual = sense.value("contextualDefinition").toBool();
+        const bool same = sense.value("partOfSpeech").toString().isEmpty() && sense.value("definition") == meaning;
+        if (same) {
+            if (contextual && std::next(it) == senses.end())
+                return;
+            context = sense;
+        }
+        if (same || (contextual && sense.value("sentences").toStringList().isEmpty()))
+            it = senses.erase(it);
+        else
+            ++it;
+    }
+    context["contextualDefinition"] = true;
+    senses.append(context);
+    storeNotebookSenses(entries, index, entry, senses, {});
+}
+
 bool matchesSavedSense(const QVariantList &entries, const QVariantList &savedSenses)
 {
     for (const auto &value : entries) {
@@ -244,10 +291,10 @@ Backend::Backend(const QString &stateDirectory, QObject *parent)
             if (request != m_suggestionRequest || reply->error() != QNetworkReply::NoError)
                 return;
             // Suggestions are a convenience, so a miss stays quiet.
-            QStringList words;
+            QStringList words = savedContextSuggestions(m_suggestionQuery);
             for (const QJsonValue &value : QJsonDocument::fromJson(reply->readAll()).array()) {
                 const QString word = value.toObject().value("word").toString().trimmed();
-                if (!word.isEmpty() && !words.contains(word))
+                if (!word.isEmpty() && !words.contains(word, Qt::CaseInsensitive))
                     words << word;
             }
             setSuggestions(words);
@@ -438,7 +485,7 @@ void Backend::applyAnswer(QNetworkReply *reply, quint64 request, const QString &
         return;
     }
 
-    if (code == 404) {
+    if (code == 404 || !savedContextDefinition().isEmpty()) {
         lookInOtherDictionaries(word);
         return;
     }
@@ -548,7 +595,7 @@ void Backend::showMissing(const QString &word)
             }
             emit resultChanged();
         });
-    } else if (m_spellingHint.isEmpty()) {
+    } else if (m_spellingHint.isEmpty() && savedContextDefinition().isEmpty()) {
         trySpellingCorrection(word);
     }
     setStatus("missing");
@@ -655,14 +702,31 @@ void Backend::setStatus(const QString &status)
 
 void Backend::updateSuggestions(const QString &text)
 {
-    const QString query = text.trimmed();
-    if (query.length() < 2 || query.contains(' ')) {
+    const QString query = text.simplified();
+    ++m_suggestionRequest;
+    setSuggestions(query.size() >= 2 ? savedContextSuggestions(query) : QStringList{});
+    if (query.size() < 2 || query.contains(' ')) {
         m_suggestionTimer.stop();
-        clearSuggestions();
+        cancelReply(m_suggestionReply);
         return;
     }
     m_suggestionQuery = query;
     m_suggestionTimer.start();
+}
+
+QStringList Backend::savedContextSuggestions(const QString &query) const
+{
+    QStringList matches;
+    for (const auto &value : m_savedRecords) {
+        const auto entry = value.toMap();
+        const auto word = entry.value("word").toString();
+        if (word.startsWith(query, Qt::CaseInsensitive) && !contextDefinitionFor(entry).isEmpty()) {
+            matches.append(word);
+            if (matches.size() == 8)
+                break;
+        }
+    }
+    return matches;
 }
 
 void Backend::clearSuggestions()
@@ -1308,6 +1372,15 @@ void Backend::analyzeSentence(const QString &sentence, const QString &endpoint,
                 if (items.size() == 12)
                     break;
             }
+            if (error.isEmpty() && !items.isEmpty()) {
+                updateNotebook([&](QVariantList &updated) {
+                    for (const auto &value : std::as_const(items)) {
+                        const auto item = value.toMap();
+                        storeContextDefinition(updated, item.value("term").toString(), item.value("meaning").toString());
+                    }
+                    return true;
+                });
+            }
             emit sentenceAnalyzed(items, error.isEmpty() && items.isEmpty()
                 ? tr("The model did not return any dictionary terms. Try another sentence.") : error);
         });
@@ -1717,25 +1790,8 @@ QVariantList Backend::dictionarySenses() const
 
 QString Backend::savedContextDefinition() const
 {
-    const auto senses = dictionarySenses();
-    for (auto it = senses.crbegin(); it != senses.crend(); ++it) {
-        const auto sense = it->toMap();
-        if (sense.value("contextualDefinition").toBool())
-            return sense.value("definition").toString();
-    }
-
-    // Older builds saved AI fallback sentences without a source or part of speech.
     const auto index = notebookWordIndex(m_savedRecords, m_word);
-    if (index >= 0 && m_savedRecords.at(index).toMap().value("source").toString().isEmpty()) {
-        for (auto it = senses.crbegin(); it != senses.crend(); ++it) {
-            const auto sense = it->toMap();
-            if (sense.value("partOfSpeech").toString().isEmpty()
-                && !sense.value("sentences").toStringList().isEmpty()
-                && !sense.contains("originalDefinition"))
-                return sense.value("definition").toString();
-        }
-    }
-    return {};
+    return index < 0 ? QString{} : contextDefinitionFor(m_savedRecords.at(index).toMap());
 }
 
 bool Backend::rememberContextDefinition(const QString &word, const QString &definition)
@@ -1746,24 +1802,7 @@ bool Backend::rememberContextDefinition(const QString &word, const QString &defi
         return false;
 
     return updateNotebook([&](QVariantList &updated) {
-        const qsizetype index = notebookWordIndex(updated, headword);
-        auto entry = index < 0 ? QVariantMap{{"word", headword}} : updated.at(index).toMap();
-        auto senses = entry.value("senses").toList();
-        auto existing = std::find_if(senses.begin(), senses.end(), [&](const QVariant &value) {
-            const auto sense = value.toMap();
-            return sense.value("partOfSpeech").toString().isEmpty() && sense.value("definition") == meaning;
-        });
-
-        QVariantMap sense{{"definition", meaning}, {"partOfSpeech", QString{}}, {"sentences", QStringList{}}};
-        if (existing != senses.end()) {
-            sense = existing->toMap();
-            if (sense.value("contextualDefinition").toBool() && std::next(existing) == senses.end())
-                return true;
-            senses.erase(existing);
-        }
-        sense["contextualDefinition"] = true;
-        senses.append(sense);
-        storeNotebookSenses(updated, index, entry, senses, {});
+        storeContextDefinition(updated, headword, meaning);
         return true;
     });
 }

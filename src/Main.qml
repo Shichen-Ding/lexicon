@@ -259,7 +259,7 @@ ApplicationWindow {
         sentenceLookup = contextMeaning ? { term: word, meaning: contextMeaning } : null
         currentPage = "dictionary"
         sentenceMode = false
-        search.setText(word)
+        search.setText(contextMeaning ? sentenceInput.text : word)
         backend.search(word, source || "")
     }
 
