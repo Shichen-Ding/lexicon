@@ -158,6 +158,32 @@ ApplicationWindow {
         }
     }
 
+    Dialog {
+        id: whatsNewDialog
+        objectName: "whatsNewDialog"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(540, parent.width - 24)
+        height: Math.min(420, parent.height - 24)
+        modal: true
+        title: qsTr("What’s new in Lexicon %1").arg(Qt.application.version)
+        standardButtons: Dialog.Close
+        onClosed: backend.dismissWhatsNew()
+
+        contentItem: ScrollView {
+            contentWidth: availableWidth
+            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+
+            Text {
+                width: parent.width
+                text: backend.whatsNew
+                textFormat: Text.MarkdownText
+                color: win.textPrimary
+                wrapMode: Text.Wrap
+            }
+        }
+    }
+
     Drawer {
         id: linkedWordDrawer
         objectName: "linkedWordDrawer"
@@ -1213,7 +1239,10 @@ ApplicationWindow {
     }
 
     Component.onCompleted: {
-        search.focusField()
+        if (backend.whatsNew)
+            Qt.callLater(() => whatsNewDialog.open())
+        else
+            search.focusField()
         backend.enableAutomaticWordForms()
     }
 }

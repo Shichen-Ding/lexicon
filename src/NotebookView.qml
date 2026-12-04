@@ -433,7 +433,7 @@ Column {
             { label: qsTr("Shortcuts"), icon: "keyboard" },
             { label: qsTr("Appearance"), icon: "palette" },
             { label: qsTr("AI Model"), title: qsTr("Model settings"), icon: "robot" },
-            { label: qsTr("Updates") },
+            { label: qsTr("Updates"), icon: "update" },
             { label: qsTr("Dictionaries"), icon: "dictionary" }
         ]
         onSectionChanged: settingsPage.contentItem.contentY = 0
@@ -589,10 +589,26 @@ Column {
                         Layout.fillWidth: true
                         visible: settingsDialog.section === 5
 
+                        CheckBox {
+                            id: backgroundUpdates
+                            ClickCursor {}
+                            Layout.fillWidth: true
+                            text: qsTr("Auto update in the background")
+                            checked: backend.automaticUpdates
+                            onToggled: backend.automaticUpdates = checked
+                        }
+
+                        Label {
+                            Layout.fillWidth: true
+                            visible: Qt.platform.os === "linux" && backgroundUpdates.checked
+                            text: qsTr("System-managed installations still need authorization.")
+                            wrapMode: Text.Wrap
+                        }
+
                         Button {
                             ClickCursor {}
                             text: qsTr("Check for updates")
-                            enabled: !backend.checkingForUpdates
+                            enabled: !backend.checkingForUpdates && !backend.installingUpdate && !backend.updatePending
                             onClicked: backend.checkForUpdates(true)
                         }
 

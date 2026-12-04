@@ -49,7 +49,10 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantList notebook READ notebook NOTIFY notebookChanged)
     Q_PROPERTY(bool checkingForUpdates READ checkingForUpdates NOTIFY updateCheckChanged)
     Q_PROPERTY(bool installingUpdate READ installingUpdate NOTIFY updateCheckChanged)
+    Q_PROPERTY(bool updatePending READ updatePending NOTIFY updateCheckChanged)
     Q_PROPERTY(bool canInstallUpdate READ canInstallUpdate NOTIFY updateCheckChanged)
+    Q_PROPERTY(bool automaticUpdates READ automaticUpdates WRITE setAutomaticUpdates NOTIFY automaticUpdatesChanged)
+    Q_PROPERTY(QString whatsNew READ whatsNew CONSTANT)
     Q_PROPERTY(QString updateStatus READ updateStatus NOTIFY updateCheckChanged)
     Q_PROPERTY(bool githubSyncEnabled READ githubSyncEnabled NOTIFY githubSyncChanged)
     Q_PROPERTY(bool githubSyncBusy READ githubSyncBusy NOTIFY githubSyncChanged)
@@ -93,8 +96,13 @@ public:
     QString updateStatus() const { return m_updateStatus; }
     Q_INVOKABLE void checkForUpdates(bool manual);
     bool installingUpdate() const { return m_installingUpdate; }
+    bool updatePending() const { return !m_pendingUpdateVersion.isEmpty(); }
     bool canInstallUpdate() const { return !m_updateAsset.isEmpty(); }
-    Q_INVOKABLE void installUpdate();
+    Q_INVOKABLE void installUpdate(bool background = false);
+    bool automaticUpdates() const { return m_automaticUpdates; }
+    void setAutomaticUpdates(bool enabled);
+    QString whatsNew() const { return m_whatsNew; }
+    Q_INVOKABLE void dismissWhatsNew();
     bool githubSyncEnabled() const { return m_syncState.value("enabled").toBool(); }
     bool githubSyncBusy() const { return bool(m_syncLock); }
     QString githubSyncStatus() const { return m_syncStatus; }
@@ -203,6 +211,7 @@ signals:
     void wordFormsScanFinished(int failures);
     void githubSyncChanged();
     void updateCheckChanged();
+    void automaticUpdatesChanged();
     void updateAvailable(const QString &version, const QString &releaseUrl);
     void wordFrequencyChanged(const QString &word);
 
@@ -265,11 +274,19 @@ private:
     QProcess *m_updateProcess = nullptr;
     QJsonObject m_updateAsset;
     bool m_installingUpdate = false;
+    bool m_automaticUpdates = false;
+    QString m_updateVersion;
+    QString m_updateNotes;
+    QString m_pendingUpdateVersion;
+    QString m_whatsNew;
     void runUpdateProcess(const QString &program, const QStringList &arguments, int timeout,
                           std::function<void(bool, const QByteArray &)> done,
                           const QString &outputPath = {});
     void updateFailed(const QString &message);
     void restartAfterUpdate();
+    void finishBackgroundUpdate(const QString &version);
+    void loadWhatsNew();
+    void saveUpdateNotes();
     QString m_updateStatus;
     QString m_lastOfferedUpdate;
     QTimer m_gitHubTimeout;

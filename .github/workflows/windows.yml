@@ -111,6 +111,16 @@ jobs:
             throw "The updater did not preserve existing files or deploy package contents."
           }
 
+          Copy-Item "$env:SystemRoot/System32/where.exe" "$installed/lexicon.exe" -Force
+          New-Item -ItemType Directory -Path $staging -Force | Out-Null
+          Compress-Archive -Path "$incoming/*" -DestinationPath "$staging/update.zip"
+          $prefs = "$installed/state.json"
+          Set-Content -Path $prefs -Value '{"automaticUpdates":true}'
+          & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File src/install-update.ps1 -Staging $staging -Application "$installed/lexicon.exe" -LexiconPid $closed.Id -Quiet -Background -SettingsFile $prefs
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash "$installed/lexicon.exe").Hash -ne (Get-FileHash "$incoming/lexicon.exe").Hash) {
+            throw "The Windows background updater failed."
+          }
+
       - uses: actions/upload-artifact@v4
         with:
           name: Lexicon-Windows-x64

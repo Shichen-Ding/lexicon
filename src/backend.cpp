@@ -369,6 +369,7 @@ Backend::Backend(const QString &stateDirectory, QObject *parent)
     for (const auto &source : Dictionary::sources())
         m_sources << QVariantMap{{"id", source.id}, {"name", source.name}};
     loadState();
+    loadWhatsNew();
     loadShortcuts();
     QVariantList records;
     if (readNotebook(m_stateDirectory + "/notebook.json", records))
@@ -2168,6 +2169,7 @@ void Backend::loadState()
         return;
     const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
 
+    m_automaticUpdates = root.value("automaticUpdates").toBool();
     const int sortOrder = root.value("wordbookSortOrder").toInt();
     if (sortOrder >= 0 && sortOrder <= 3)
         m_wordbookSortOrder = sortOrder;
@@ -2211,6 +2213,7 @@ void Backend::saveState()
         return;
     const QJsonObject root{
         {"source", m_source},
+        {"automaticUpdates", m_automaticUpdates},
         {"disabledDictionaries", QJsonArray::fromStringList(m_disabledSources.values())},
         {"accentOverride", m_accentOverride},
         {"fontSizePercent", m_fontSizePercent},

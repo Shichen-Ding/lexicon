@@ -2,7 +2,9 @@ param(
     [Parameter(Mandatory=$true)][string]$Staging,
     [Parameter(Mandatory=$true)][string]$Application,
     [Parameter(Mandatory=$true)][int]$LexiconPid,
-    [switch]$Quiet
+    [switch]$Quiet,
+    [switch]$Background,
+    [string]$SettingsFile
 )
 
 $ErrorActionPreference = 'Stop'
@@ -21,7 +23,14 @@ try {
     }
 
     $running = Get-Process -Id $LexiconPid -ErrorAction SilentlyContinue
-    if ($running -and !$running.WaitForExit(30000)) {
+    if ($Background) {
+        if ($running) { $running.WaitForExit() }
+        $settings = Get-Content -LiteralPath $SettingsFile -Raw -ErrorAction SilentlyContinue
+        if (!$settings -or !($settings | ConvertFrom-Json).automaticUpdates) {
+            Remove-Item -LiteralPath $Staging -Recurse -Force
+            exit 0
+        }
+    } elseif ($running -and !$running.WaitForExit(30000)) {
         throw 'Lexicon did not close in time.'
     }
 
@@ -62,7 +71,7 @@ try {
 }
 
 try {
-    if (!(Get-Process -Id $LexiconPid -ErrorAction SilentlyContinue)) {
+    if (!$Background -and !(Get-Process -Id $LexiconPid -ErrorAction SilentlyContinue)) {
         Start-Process -FilePath $Application -WorkingDirectory $destination
     }
 } catch {

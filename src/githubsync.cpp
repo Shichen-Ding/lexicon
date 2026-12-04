@@ -90,9 +90,51 @@ Backend::~Backend()
     }
 }
 
+void Backend::setAutomaticUpdates(bool enabled)
+{
+    if (m_automaticUpdates == enabled)
+        return;
+    m_automaticUpdates = enabled;
+    saveState();
+    emit automaticUpdatesChanged();
+    if (enabled)
+        checkForUpdates(false);
+}
+
+void Backend::loadWhatsNew()
+{
+    QFile file(m_stateDirectory + "/update-notes.json");
+    if (!file.open(QIODevice::ReadOnly))
+        return;
+    const auto release = QJsonDocument::fromJson(file.readAll()).object();
+    if (release.value("version").toString() != QCoreApplication::applicationVersion())
+        return;
+    m_whatsNew = release.value("notes").toString().trimmed();
+    if (m_whatsNew.isEmpty())
+        m_whatsNew = tr("Lexicon is up to date.");
+}
+
+void Backend::dismissWhatsNew()
+{
+    QFile::remove(m_stateDirectory + "/update-notes.json");
+}
+
+void Backend::saveUpdateNotes()
+{
+    if (!QDir().mkpath(m_stateDirectory))
+        return;
+    QSaveFile file(m_stateDirectory + "/update-notes.json");
+    if (!file.open(QIODevice::WriteOnly))
+        return;
+    const auto data = QJsonDocument(QJsonObject{{"version", m_updateVersion}, {"notes", m_updateNotes}})
+        .toJson(QJsonDocument::Compact);
+    if (file.write(data) == data.size())
+        file.commit();
+}
+
 void Backend::checkForUpdates(bool manual)
 {
-    if (m_releaseCheck || installingUpdate())
+    if (m_releaseCheck || installingUpdate() || updatePending())
         return;
 
     auto *process = new QProcess(this);
@@ -140,6 +182,20 @@ void Backend::checkForUpdates(bool manual)
                     m_updateAsset = asset;
                     break;
                 }
+            }
+            m_updateVersion = available.toString();
+            m_updateNotes = release.value("body").toString().left(32000)
+                .section(QRegularExpression(QStringLiteral(R"(\n[ \t]*#{1,6} Downloads[ \t]*(?:\r?\n|$))"),
+                                            QRegularExpression::CaseInsensitiveOption), 0, 0);
+            bool canInstallInBackground = canInstallUpdate();
+#ifdef Q_OS_LINUX
+            canInstallInBackground = canInstallInBackground
+                && QCoreApplication::applicationFilePath() != QStringLiteral("/usr/bin/lexicon")
+                && QFileInfo(QCoreApplication::applicationDirPath()).isWritable();
+#endif
+            if (!manual && automaticUpdates() && canInstallInBackground) {
+                installUpdate(true);
+                return;
             }
             m_updateStatus = tr("Lexicon %1 is available.").arg(available.toString());
             if (manual || m_lastOfferedUpdate != tag) {
@@ -212,7 +268,16 @@ void Backend::restartAfterUpdate()
         updateFailed(tr("The update was installed. Close and reopen Lexicon to use it."));
 }
 
-void Backend::installUpdate()
+void Backend::finishBackgroundUpdate(const QString &version)
+{
+    m_pendingUpdateVersion = version;
+    m_installingUpdate = false;
+    m_updateAsset = {};
+    m_updateStatus = tr("Lexicon %1 will be ready the next time you open it.").arg(version);
+    emit updateCheckChanged();
+}
+
+void Backend::installUpdate(bool background)
 {
     if (!canInstallUpdate() || checkingForUpdates() || installingUpdate())
         return;
@@ -237,7 +302,7 @@ void Backend::installUpdate()
         .arg(asset.value("id").toInteger());
     runUpdateProcess(gitHubExecutable(gitHubEnvironment()),
         {"api", "--hostname", "github.com", "-H", "Accept: application/octet-stream", endpoint}, 180000,
-        [this, staging, package, asset, application](bool downloaded, const QByteArray &) {
+        [this, staging, package, asset, application, background](bool downloaded, const QByteArray &) {
             QFile file(package);
             QCryptographicHash digest(QCryptographicHash::Sha256);
             if (!downloaded || !file.open(QIODevice::ReadOnly)
@@ -248,6 +313,10 @@ void Backend::installUpdate()
                 return;
             }
             file.close();
+            if (background && !automaticUpdates()) {
+                updateFailed(tr("Background updates are off."));
+                return;
+            }
 
 #ifdef Q_OS_WIN
             const QString script = staging->filePath("install-update.ps1");
@@ -265,32 +334,47 @@ void Backend::installUpdate()
             installer.close();
             const auto powershell = QDir(qEnvironmentVariable("SystemRoot"))
                 .filePath("System32/WindowsPowerShell/v1.0/powershell.exe");
-            if (!QProcess::startDetached(powershell,
-                {"-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass",
-                 "-File", QDir::toNativeSeparators(script), "-Staging", QDir::toNativeSeparators(staging->path()),
-                 "-Application", QDir::toNativeSeparators(application),
-                 "-LexiconPid", QString::number(QCoreApplication::applicationPid())}, staging->path())) {
+            QStringList arguments{
+                "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass",
+                "-File", QDir::toNativeSeparators(script), "-Staging", QDir::toNativeSeparators(staging->path()),
+                "-Application", QDir::toNativeSeparators(application),
+                "-LexiconPid", QString::number(QCoreApplication::applicationPid())
+            };
+            if (background) {
+                arguments << "-Background" << "-Quiet" << "-SettingsFile"
+                          << QDir::toNativeSeparators(m_stateDirectory + "/state.json");
+            }
+            saveUpdateNotes();
+            if (!QProcess::startDetached(powershell, arguments, staging->path())) {
                 updateFailed(tr("Could not start the Windows updater."));
                 return;
             }
             staging->setAutoRemove(false);
-            QCoreApplication::quit();
+            if (background)
+                finishBackgroundUpdate(m_updateVersion);
+            else
+                QCoreApplication::quit();
 #elif defined(Q_OS_LINUX)
             m_updateStatus = tr("Installing the update…");
             emit updateCheckChanged();
             if (application == "/usr/bin/lexicon") {
                 runUpdateProcess("/usr/bin/pkexec", {"/usr/bin/pacman", "-U", "--noconfirm", package}, 180000,
                     [this, staging](bool installed, const QByteArray &) {
-                        if (installed)
+                        if (installed) {
+                            saveUpdateNotes();
                             restartAfterUpdate();
-                        else
+                        } else
                             updateFailed(tr("Package installation did not complete. Try again."));
                     });
                 return;
             }
 
             runUpdateProcess("/usr/bin/bsdtar", {"-xOf", package, "usr/bin/lexicon"}, 30000,
-                [this, staging, application](bool extracted, const QByteArray &binary) {
+                [this, staging, application, background](bool extracted, const QByteArray &binary) {
+                    if (background && !automaticUpdates()) {
+                        updateFailed(tr("Background updates are off."));
+                        return;
+                    }
                     QSaveFile replacement(application);
                     if (!extracted || !binary.startsWith("\x7f" "ELF")
                         || !replacement.open(QIODevice::WriteOnly)
@@ -299,7 +383,11 @@ void Backend::installUpdate()
                         updateFailed(tr("Could not replace this Lexicon installation."));
                         return;
                     }
-                    restartAfterUpdate();
+                    saveUpdateNotes();
+                    if (background)
+                        finishBackgroundUpdate(m_updateVersion);
+                    else
+                        restartAfterUpdate();
                 });
 #endif
         }, package);
