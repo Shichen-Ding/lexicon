@@ -433,7 +433,8 @@ Column {
             { label: qsTr("Shortcuts"), icon: "keyboard" },
             { label: qsTr("Appearance"), icon: "palette" },
             { label: qsTr("AI Model"), title: qsTr("Model settings"), icon: "robot" },
-            { label: qsTr("Updates") }
+            { label: qsTr("Updates") },
+            { label: qsTr("Dictionaries"), icon: "dictionary" }
         ]
         onSectionChanged: settingsPage.contentItem.contentY = 0
 
@@ -600,6 +601,45 @@ Column {
                             visible: text.length > 0
                             text: backend.updateStatus
                             wrapMode: Text.Wrap
+                        }
+                    }
+
+                    ColumnLayout {
+                        visible: settingsDialog.section === 6
+                        Layout.fillWidth: true
+                        spacing: 2
+
+                        Repeater {
+                            model: backend.sources
+
+                            CheckBox {
+                                id: sourceOption
+                                required property var modelData
+                                ClickCursor {}
+                                Layout.fillWidth: true
+                                text: modelData.name
+                                checked: backend.enabledSources.some(source => source.id === modelData.id)
+                                onToggled: backend.setDictionaryEnabled(modelData.id, checked)
+
+                                indicator: Rectangle {
+                                    x: sourceOption.mirrored ? sourceOption.width - width - sourceOption.rightPadding
+                                        : sourceOption.leftPadding
+                                    y: (sourceOption.height - height) / 2
+                                    implicitWidth: 19
+                                    implicitHeight: 19
+                                    radius: 2
+                                    color: "transparent"
+                                    border.color: sourceOption.checked || sourceOption.visualFocus ? theme.accent : "#9898a2"
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        visible: sourceOption.checked
+                                        text: "×"
+                                        color: theme.accent
+                                        font.pixelSize: 17
+                                    }
+                                }
+                            }
                         }
                     }
 

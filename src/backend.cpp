@@ -429,10 +429,55 @@ QString Backend::sourcePage() const
     return {};
 }
 
+QList<DictionarySource> Backend::activeDictionaries() const
+{
+    auto dictionaries = Dictionary::sources();
+    dictionaries.removeIf([this](const auto &source) { return m_disabledSources.contains(source.id); });
+    return dictionaries;
+}
+
+QVariantList Backend::enabledSources() const
+{
+    QVariantList enabled;
+    for (const auto &source : activeDictionaries())
+        enabled.append(QVariantMap{{"id", source.id}, {"name", source.name}});
+    return enabled;
+}
+
+void Backend::ensureEnabledSource()
+{
+    if (!m_source.isEmpty() && !m_disabledSources.contains(m_source))
+        return;
+    const auto enabled = activeDictionaries();
+    m_source = enabled.isEmpty() ? QString{} : enabled.first().id;
+}
+
+void Backend::setDictionaryEnabled(const QString &source, bool enabled)
+{
+    const auto dictionaries = Dictionary::sources();
+    const bool known = std::any_of(dictionaries.cbegin(), dictionaries.cend(),
+        [&source](const auto &dictionary) { return dictionary.id == source; });
+    if (!known || enabled == !m_disabledSources.contains(source))
+        return;
+    if (enabled)
+        m_disabledSources.remove(source);
+    else
+        m_disabledSources.insert(source);
+
+    const QString previous = m_source;
+    ensureEnabledSource();
+    saveState();
+    emit enabledSourcesChanged();
+    if (previous != m_source)
+        emit sourceChanged();
+    if (!m_word.isEmpty())
+        fetch(m_word, {}, {}, m_contextMeaning, m_contextSentence);
+}
+
 bool Backend::changeSource(const QString &source)
 {
     bool known = false;
-    for (const auto &candidate : Dictionary::sources())
+    for (const auto &candidate : activeDictionaries())
         known = known || candidate.id == source;
     if (!known || source == m_source)
         return false;
@@ -520,12 +565,19 @@ void Backend::fetch(const QString &word, const QVariantList &legacySenses,
     const quint64 request = ++m_request;
     m_phraseMatches.clear();
     m_word = word;
+    m_contextMeaning = contextMeaning;
+    m_contextSentence = sentence;
     m_correctedFrom.clear();
     m_spellingHint = spellingHint;
     m_entries.clear();
     m_error.clear();
     emit resultChanged();
     setStatus("loading");
+
+    if (m_source.isEmpty()) {
+        showMissing(word);
+        return;
+    }
 
     const auto localDefinition = localPhrases.constFind(word.toLower());
     if (localDefinition != localPhrases.cend()) {
@@ -541,7 +593,7 @@ void Backend::fetch(const QString &word, const QVariantList &legacySenses,
     }
 
     if (!legacySenses.isEmpty()) {
-        const auto sources = Dictionary::sources();
+        const auto sources = activeDictionaries();
         const auto pending = std::make_shared<qsizetype>(sources.size());
         for (const auto &source : sources) {
             QNetworkRequest probe{QUrl(Dictionary::url(source.id, word))};
@@ -645,7 +697,7 @@ QVariantMap Backend::closestContextEntry(const QString &word, const QVariantList
 void Backend::fetchContextSources(const QString &word, const QString &meaning,
                                    const QString &sentence, quint64 request)
 {
-    const auto sources = Dictionary::sources();
+    const auto sources = activeDictionaries();
     const auto answers = std::make_shared<QMap<QString, QVariantList>>();
     for (const auto &source : sources) {
         QNetworkRequest lookup{QUrl(Dictionary::url(source.id, word))};
@@ -685,7 +737,7 @@ void Backend::fetchContextSources(const QString &word, const QString &meaning,
 
 void Backend::lookInOtherDictionaries(const QString &word)
 {
-    auto sources = Dictionary::sources();
+    auto sources = activeDictionaries();
     const QString originalSource = m_source;
     sources.removeIf([&originalSource](const auto &source) { return source.id == originalSource; });
     if (sources.isEmpty() || !m_spellingHint.isEmpty()) {
@@ -729,7 +781,12 @@ void Backend::showMissing(const QString &word)
     const bool hasContextDefinition = !savedContextDefinition().isEmpty();
     if (hasContextDefinition)
         addToHistory({word});
-    if (word.contains(' ')) {
+    if (m_source.isEmpty()) {
+        setStatus("missing");
+        emit resultChanged();
+        return;
+    }
+    if (word.contains(' ') && !m_disabledSources.contains("wiktionary")) {
         for (auto phrase = localPhrases.cbegin(); phrase != localPhrases.cend(); ++phrase) {
             if (containsWholePhrase(word, phrase.key()))
                 m_phraseMatches << phrase.key();
@@ -830,7 +887,7 @@ void Backend::verifySpellingCandidates(const QString &word, QStringList candidat
     if (candidates.isEmpty())
         return;
     const QString candidate = candidates.takeFirst();
-    auto sources = Dictionary::sources();
+    auto sources = activeDictionaries();
     std::stable_partition(sources.begin(), sources.end(), [this](const auto &source) {
         return source.id == m_source;
     });
@@ -2123,10 +2180,14 @@ void Backend::loadState()
     if (validAccentOverride(savedAccent))
         m_accentOverride = savedAccent;
 
+    for (const auto &value : root.value("disabledDictionaries").toArray())
+        m_disabledSources.insert(value.toString());
+
     const QString source = root.value("source").toString();
     for (const auto &candidate : Dictionary::sources())
         if (candidate.id == source)
             m_source = source;
+    ensureEnabledSource();
 
     m_historyState = root.value("recentLookups").toObject();
     if (m_historyState.isEmpty()) {
@@ -2150,6 +2211,7 @@ void Backend::saveState()
         return;
     const QJsonObject root{
         {"source", m_source},
+        {"disabledDictionaries", QJsonArray::fromStringList(m_disabledSources.values())},
         {"accentOverride", m_accentOverride},
         {"fontSizePercent", m_fontSizePercent},
         {"wordbookSortOrder", m_wordbookSortOrder},

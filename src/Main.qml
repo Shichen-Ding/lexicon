@@ -44,8 +44,7 @@ ApplicationWindow {
     property string definitionSourceChoice: ""
     readonly property string contextualDefinition: sentenceLookup?.term === backend.word
         ? (sentenceLookup?.meaning ?? "") : backend.savedContextDefinition
-    readonly property bool aiDefinitionAvailable: !!contextualDefinition
-        && (backend.status === "found" || backend.status === "missing")
+    readonly property bool aiDefinitionAvailable: !!contextualDefinition && backend.status === "missing"
     readonly property string sentenceFallback: aiDefinitionAvailable
         && (definitionSourceChoice === "ai"
             || (definitionSourceChoice === "" && backend.status === "missing"))
@@ -305,7 +304,7 @@ ApplicationWindow {
 
     function chooseSource(index) {
         const list = backend.sources
-        if (index >= 0 && index < list.length)
+        if (index >= 0 && index < list.length && backend.enabledSources.some(source => source.id === list[index].id))
             selectDictionarySource(list[index].id)
     }
 

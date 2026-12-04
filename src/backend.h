@@ -16,6 +16,7 @@
 #include <functional>
 
 class QNetworkReply;
+struct DictionarySource;
 
 // The app's one job: ask a dictionary source for a word and hold the answer
 // for the window. Network work lives here; parsing lives in Dictionary.
@@ -35,6 +36,7 @@ class Backend : public QObject {
     Q_PROPERTY(QString sourceName READ sourceName NOTIFY sourceChanged)
     Q_PROPERTY(QString sourcePage READ sourcePage NOTIFY sourceChanged)
     Q_PROPERTY(QVariantList sources READ sources CONSTANT)
+    Q_PROPERTY(QVariantList enabledSources READ enabledSources NOTIFY enabledSourcesChanged)
     Q_PROPERTY(QStringList suggestions READ suggestions NOTIFY suggestionsChanged)
     Q_PROPERTY(QStringList phraseMatches READ phraseMatches NOTIFY resultChanged)
     Q_PROPERTY(bool lookingForPhraseMatches READ lookingForPhraseMatches NOTIFY resultChanged)
@@ -72,6 +74,8 @@ public:
     QString sourceName() const;
     QString sourcePage() const;
     QVariantList sources() const { return m_sources; }
+    QVariantList enabledSources() const;
+    Q_INVOKABLE void setDictionaryEnabled(const QString &source, bool enabled);
     QStringList suggestions() const { return m_suggestions; }
     QStringList phraseMatches() const { return m_phraseMatches; }
     bool lookingForPhraseMatches() const { return m_phraseReply != nullptr; }
@@ -175,6 +179,7 @@ signals:
     void resultChanged();
     void statusChanged();
     void sourceChanged();
+    void enabledSourcesChanged();
     void fontSizePercentChanged();
     void accentOverrideChanged();
     void wordbookSortOrderChanged();
@@ -202,6 +207,8 @@ signals:
     void wordFrequencyChanged(const QString &word);
 
 private:
+    QList<DictionarySource> activeDictionaries() const;
+    void ensureEnabledSource();
     bool changeSource(const QString &source);
     void fetch(const QString &word, const QVariantList &legacySenses = {}, const QString &spellingHint = {},
                const QString &contextMeaning = {}, const QString &sentence = {});
@@ -291,6 +298,9 @@ private:
     QString m_error;
     QVariantList m_entries;
     QVariantList m_sources;
+    QSet<QString> m_disabledSources;
+    QString m_contextMeaning;
+    QString m_contextSentence;
     QStringList m_suggestions;
     QStringList m_history;
     QJsonObject m_historyState;

@@ -33,15 +33,14 @@ Flow {
     }
 
     Repeater {
-        model: Array.from(backend.sources).concat([{ id: "ai", name: qsTr("AI Definition") }])
+        model: Array.from(backend.enabledSources).concat(root.aiDefinitionAvailable
+            ? [{ id: "ai", name: qsTr("AI Definition") }] : [])
 
         delegate: Rectangle {
             id: chip
             readonly property bool ai: modelData.id === "ai"
             readonly property bool active: ai ? root.showingAiDefinition
                 : !root.showingAiDefinition && backend.source === modelData.id
-            enabled: !ai || root.aiDefinitionAvailable
-            opacity: enabled ? 1 : 0.55
             Accessible.role: Accessible.Button
             Accessible.name: label.text
             width: label.implicitWidth + 26
