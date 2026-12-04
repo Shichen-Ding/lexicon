@@ -415,6 +415,30 @@ Column {
         }
     }
 
+    component SettingsCheckBox: CheckBox {
+        id: checkBox
+        ClickCursor {}
+
+        indicator: Rectangle {
+            x: checkBox.mirrored ? checkBox.width - width - checkBox.rightPadding
+                : checkBox.leftPadding
+            y: (checkBox.height - height) / 2
+            implicitWidth: 19
+            implicitHeight: 19
+            radius: 2
+            color: "transparent"
+            border.color: checkBox.checked || checkBox.visualFocus ? theme.accent : "#9898a2"
+
+            Text {
+                anchors.centerIn: parent
+                visible: checkBox.checked
+                text: "×"
+                color: theme.accent
+                font.pixelSize: 17
+            }
+        }
+    }
+
     Dialog {
         id: settingsDialog
         objectName: "settingsDialog"
@@ -593,9 +617,8 @@ Column {
                         Layout.fillWidth: true
                         visible: settingsDialog.section === 5
 
-                        CheckBox {
+                        SettingsCheckBox {
                             id: backgroundUpdates
-                            ClickCursor {}
                             Layout.fillWidth: true
                             text: qsTr("Auto update in the background")
                             checked: backend.automaticUpdates
@@ -632,33 +655,12 @@ Column {
                         Repeater {
                             model: backend.sources
 
-                            CheckBox {
-                                id: sourceOption
+                            SettingsCheckBox {
                                 required property var modelData
-                                ClickCursor {}
                                 Layout.fillWidth: true
                                 text: modelData.name
                                 checked: backend.enabledSources.some(source => source.id === modelData.id)
                                 onToggled: backend.setDictionaryEnabled(modelData.id, checked)
-
-                                indicator: Rectangle {
-                                    x: sourceOption.mirrored ? sourceOption.width - width - sourceOption.rightPadding
-                                        : sourceOption.leftPadding
-                                    y: (sourceOption.height - height) / 2
-                                    implicitWidth: 19
-                                    implicitHeight: 19
-                                    radius: 2
-                                    color: "transparent"
-                                    border.color: sourceOption.checked || sourceOption.visualFocus ? theme.accent : "#9898a2"
-
-                                    Text {
-                                        anchors.centerIn: parent
-                                        visible: sourceOption.checked
-                                        text: "×"
-                                        color: theme.accent
-                                        font.pixelSize: 17
-                                    }
-                                }
                             }
                         }
                     }
