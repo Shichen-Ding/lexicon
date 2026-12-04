@@ -37,6 +37,7 @@ ApplicationWindow {
     property string currentPage: "dictionary"
     property bool sentenceMode: false
     property bool analyzingSentence: false
+    property string submittedSentence: ""
     property var sentenceTerms: []
     property var sentenceLookup: null
     readonly property string sentenceFallback: backend.status !== "missing" ? ""
@@ -203,21 +204,25 @@ ApplicationWindow {
         sentenceMode = active
         backend.clearSuggestions()
         scroll.contentItem.contentY = 0
-        if (active)
+        if (active) {
+            sentenceInput.text = search.field.text
             sentenceInput.forceActiveFocus()
-        else
+        } else {
+            search.setText(sentenceInput.text)
             search.focusField()
+        }
     }
 
     function analyzeSentence() {
         const provider = notebook.modelSettings
         if (!provider.modelReady())
             return
+        submittedSentence = sentenceInput.text
         analyzingSentence = true
         sentenceError = ""
         sentenceTerms = []
         scroll.contentItem.contentY = 0
-        backend.analyzeSentence(sentenceInput.text, provider.provider.endpoint,
+        backend.analyzeSentence(submittedSentence, provider.provider.endpoint,
                                 provider.provider.model, provider.apiKey)
     }
 
@@ -225,6 +230,8 @@ ApplicationWindow {
         target: backend
         function onSentenceAnalyzed(items, error) {
             win.analyzingSentence = false
+            if (sentenceInput.text !== win.submittedSentence)
+                return
             win.sentenceTerms = items
             win.sentenceError = error
         }
