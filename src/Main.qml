@@ -514,7 +514,7 @@ ApplicationWindow {
                         ScrollView {
                             id: sentenceField
                             Layout.fillWidth: true
-                            Layout.preferredHeight: win.shortWindow ? 56 : 76
+                            Layout.preferredHeight: search.implicitHeight
                             visible: win.sentenceMode
                             clip: true
                             contentWidth: availableWidth
@@ -538,14 +538,19 @@ ApplicationWindow {
 
                             TextArea {
                                 id: sentenceInput
+                                FontMetrics {
+                                    id: sentenceFontMetrics
+                                    font: search.field.font
+                                }
                                 placeholderText: qsTr("Paste a sentence to analyze")
                                 Accessible.name: qsTr("Sentence to analyze")
                                 background: null
                                 topInset: 0
-                                padding: 12
+                                topPadding: Math.max(0, (sentenceField.height - sentenceFontMetrics.height) / 2)
+                                bottomPadding: topPadding
                                 leftPadding: 16
                                 rightPadding: 16
-                                font.pixelSize: Typography.scaled(17, backend.fontSizePercent, Window.window)
+                                font: search.field.font
                                 wrapMode: TextEdit.Wrap
                                 readOnly: win.analyzingSentence
                                 onTextChanged: {
@@ -561,7 +566,7 @@ ApplicationWindow {
                             Layout.alignment: Qt.AlignTop
                             checkable: true
                             checked: win.sentenceMode
-                            icon.source: "qrc:/icons/sparkle.svg"
+                            icon.source: checked ? "qrc:/icons/sparkle-filled.svg" : "qrc:/icons/sparkle.svg"
                             icon.color: checked ? win.accentColor : win.textSecondary
                             icon.width: 21
                             icon.height: 21
