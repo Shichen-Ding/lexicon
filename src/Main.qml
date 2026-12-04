@@ -42,18 +42,22 @@ ApplicationWindow {
     property bool hasSentenceAnalysis: false
     property var sentenceLookup: null
     property string definitionSourceChoice: ""
-    readonly property string contextualDefinition: sentenceLookup?.term === backend.word
-        ? (sentenceLookup?.meaning ?? "") : backend.savedContextDefinition
-    readonly property bool aiDefinitionAvailable: !!contextualDefinition && backend.status === "missing"
+    readonly property bool hasSentenceContext: sentenceLookup?.term === backend.word
+    readonly property string contextualDefinition: hasSentenceContext
+        ? sentenceLookup.meaning : backend.savedContextDefinition
+    readonly property bool aiDefinitionAvailable: !!contextualDefinition
+        && (hasSentenceContext || backend.status === "missing")
     readonly property string sentenceFallback: aiDefinitionAvailable
         && (definitionSourceChoice === "ai"
-            || (definitionSourceChoice === "" && backend.status === "missing"))
+            || definitionSourceChoice === "")
         ? contextualDefinition : ""
     property string sentenceError: ""
     readonly property bool recentPage: currentPage === "dictionary" && !sentenceMode && backend.status === "idle"
     readonly property bool usesPanelScrolling: currentPage === "wordbook" || recentPage
-    onSentenceFallbackChanged: {
-        if (sentenceFallback && backend.status === "missing" && sentenceLookup?.term === backend.word)
+    readonly property bool rememberSentenceFallback: !!sentenceFallback && hasSentenceContext
+        && backend.status === "missing"
+    onRememberSentenceFallbackChanged: {
+        if (rememberSentenceFallback)
             backend.rememberContextDefinition(backend.word, sentenceFallback)
     }
     property color accentColor: theme.accent
@@ -652,7 +656,7 @@ ApplicationWindow {
                             parent: sentenceField
                             anchors.right: parent.right
                             anchors.rightMargin: 6
-                            y: (search.implicitHeight - height) / 2
+                            anchors.verticalCenter: parent.verticalCenter
                             z: 1
                             width: 32
                             height: 32
@@ -689,7 +693,11 @@ ApplicationWindow {
                                 text: parent.Accessible.name
                                 visible: parent.hovered
                             }
-                            onClicked: win.setSentenceMode(checked)
+                            onClicked: {
+                                win.setSentenceMode(checked)
+                                if (checked)
+                                    win.analyzeSentence(false)
+                            }
                         }
                     }
 
@@ -978,7 +986,7 @@ ApplicationWindow {
                         Row {
                             width: parent.width
                             spacing: 12
-                            visible: backend.status === "loading"
+                            visible: backend.status === "loading" && !win.sentenceFallback
 
                             BusyIndicator {
                                 width: 22
@@ -1099,7 +1107,7 @@ ApplicationWindow {
                         Rectangle {
                             width: parent.width
                             implicitHeight: errorColumn.implicitHeight + 40
-                            visible: backend.status === "error"
+                            visible: backend.status === "error" && !win.sentenceFallback
                             radius: Math.min(10, theme.radius)
                             color: win.surfaceColor
                             border.width: 1
