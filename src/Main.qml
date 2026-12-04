@@ -523,12 +523,29 @@ ApplicationWindow {
                                 color: win.surfaceColor
                                 radius: Math.min(12, theme.radius)
                                 border.color: sentenceInput.activeFocus ? win.accentColor : win.lineColor
+
+                                Label {
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: sentenceInput.leftPadding
+                                    anchors.top: parent.top
+                                    anchors.topMargin: sentenceInput.topPadding
+                                    visible: sentenceInput.length === 0 && sentenceInput.preeditText.length === 0
+                                    text: sentenceInput.placeholderText
+                                    color: win.textSecondary
+                                    font: sentenceInput.font
+                                }
                             }
 
                             TextArea {
                                 id: sentenceInput
                                 placeholderText: qsTr("Paste a sentence to analyze")
                                 Accessible.name: qsTr("Sentence to analyze")
+                                background: null
+                                topInset: 0
+                                padding: 12
+                                leftPadding: 16
+                                rightPadding: 16
+                                font.pixelSize: Typography.scaled(17, backend.fontSizePercent, Window.window)
                                 wrapMode: TextEdit.Wrap
                                 readOnly: win.analyzingSentence
                                 onTextChanged: {
