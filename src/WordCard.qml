@@ -7,6 +7,7 @@ import "Typography.js" as Typography
 Rectangle {
     id: card
     required property var entry
+    required property QtObject sentenceEditors
     required property var wordsBySentence
     required property var linkTargets
     required property string linkSignature
@@ -149,6 +150,7 @@ Rectangle {
 
                     SentenceNotes {
                         id: savedSenseNotes
+                        sentenceEditors: card.sentenceEditors
                         Layout.fillWidth: true
                         word: card.entry ? card.entry.word : ""
                         definition: meaning.modelData.originalDefinition ?? meaning.modelData.definition
@@ -185,21 +187,10 @@ Rectangle {
                             }
                         }
 
-                        definitionContent: Label {
-                            text: savedSenseNotes.linkedDefinition(meaning.modelData.definition)
-                            textFormat: Text.StyledText
-                            linkColor: theme.accent
-                            wrapMode: Text.Wrap
+                        definitionContent: SelectableDefinition {
+                            markup: savedSenseNotes.linkedDefinition(meaning.modelData.definition)
                             font.pixelSize: Typography.scaled(17, backend.fontSizePercent, Window.window)
                             onLinkActivated: (link) => card.wordLinkActivated(decodeURIComponent(link))
-                            WordLinkPreview {
-                                link: parent.hoveredLink
-                                hoverPosition: wordLinkHover.point.position
-                            }
-                            HoverHandler {
-                                id: wordLinkHover
-                                cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            }
                         }
 
                         afterDefinition: Column {

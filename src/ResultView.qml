@@ -8,6 +8,7 @@ import "Typography.js" as Typography
 Column {
     id: root
     required property ModelSettings modelSettings
+    required property QtObject sentenceEditors
     property int nextRefinementId: 0
     property string word: ""
     property var entries: []
@@ -132,6 +133,7 @@ Column {
 
                     SentenceNotes {
                         id: dictionarySenseNotes
+                        sentenceEditors: root.sentenceEditors
                         property int refinementId: 0
                         property string refinementError: ""
                         readonly property string displayedDefinition: savedSense?.originalDefinition ? savedSense.definition : definition
@@ -203,25 +205,14 @@ Column {
                         definitionContent: Column {
                             spacing: 4
 
-                            Text {
+                            SelectableDefinition {
                                 width: parent.width
-                                text: dictionarySenseNotes.linkedDefinition(dictionarySenseNotes.displayedDefinition)
-                                textFormat: Text.StyledText
+                                markup: dictionarySenseNotes.linkedDefinition(dictionarySenseNotes.displayedDefinition)
                                 linkColor: root.accent
                                 onLinkActivated: (link) => root.wordLinkActivated(decodeURIComponent(link))
-                                WordLinkPreview {
-                                    link: parent.hoveredLink
-                                    hoverPosition: wordLinkHover.point.position
-                                }
-                                HoverHandler {
-                                    id: wordLinkHover
-                                    cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                }
                                 color: root.foreground
                                 font.pixelSize: Typography.scaled(16, backend.fontSizePercent, Window.window)
-                                lineHeight: 1.4
-                                lineHeightMode: Text.ProportionalHeight
-                                wrapMode: Text.Wrap
+                                lineSpacingPercent: 140
                             }
 
                             Text {

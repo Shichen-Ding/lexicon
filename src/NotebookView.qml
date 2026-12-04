@@ -9,6 +9,7 @@ import "Typography.js" as Typography
 
 Column {
     id: notebook
+    required property QtObject sentenceEditors
     property string selectedWord: ""
     property real viewportHeight: 0
     property int headingSearchGap: 16
@@ -1039,6 +1040,7 @@ Column {
         }
 
         WordCard {
+            sentenceEditors: notebook.sentenceEditors
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.alignment: Qt.AlignTop

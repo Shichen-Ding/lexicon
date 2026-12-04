@@ -77,12 +77,30 @@ Column {
     property Component definitionAction
     property Component afterDefinition
     property bool addBesideDefinition: false
+    required property QtObject sentenceEditors
+    property string additionDraft: ""
+
+    function beginAddingSentence() {
+        const previous = sentenceEditors.activeAddition
+        if (previous && previous !== notes && previous.originalSentence === "")
+            previous.originalSentence = null
+        sentenceEditors.activeAddition = notes
+        originalSentence = ""
+    }
+
     // null means closed, and an empty string opens the editor for a new sentence.
     property var originalSentence: null
     readonly property bool editing: originalSentence !== null
     spacing: 8
 
-    onWordChanged: originalSentence = null
+    onWordChanged: {
+        originalSentence = null
+        additionDraft = ""
+    }
+    onDefinitionChanged: {
+        originalSentence = null
+        additionDraft = ""
+    }
 
     Column {
         width: notes.width
@@ -327,7 +345,7 @@ Column {
             border.color: addSentenceButton.visualFocus ? theme.accent : "transparent"
             radius: Math.min(6, theme.radius)
         }
-        onClicked: notes.originalSentence = ""
+        onClicked: notes.beginAddingSentence()
     }
 
     component InlineEditor: Loader {
@@ -357,8 +375,13 @@ Column {
                 implicitHeight: Math.max(editor.original.length ? 0 : 72,
                                          contentHeight + topPadding + bottomPadding)
 
+                onTextChanged: {
+                    if (!editor.original && notes.originalSentence === "")
+                        notes.additionDraft = text
+                }
+
                 Component.onCompleted: {
-                    text = editor.original
+                    text = editor.original || notes.additionDraft
                     cursorPosition = length
                     forceActiveFocus()
                 }
@@ -378,9 +401,11 @@ Column {
                                                      original, sentence.text)
                             : backend.saveSentence(notes.word, notes.partOfSpeech, notes.definition,
                                                    sentence.text, notes.source)
-                        if (saved)
+                        if (saved) {
+                            if (!original)
+                                notes.additionDraft = ""
                             notes.originalSentence = null
-                        else
+                        } else
                             failure.visible = true
                     }
                 }
@@ -389,7 +414,11 @@ Column {
                     ClickCursor {}
                     text: qsTr("Cancel")
                     flat: true
-                    onClicked: notes.originalSentence = null
+                    onClicked: {
+                        if (!editor.original)
+                            notes.additionDraft = ""
+                        notes.originalSentence = null
+                    }
                 }
             }
 

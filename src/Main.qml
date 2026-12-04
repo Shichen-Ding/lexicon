@@ -58,6 +58,11 @@ ApplicationWindow {
                                    || activeFocusItem instanceof TextEdit
     readonly property int textAlign: Qt.application.layoutDirection === Qt.RightToLeft ? Text.AlignRight : Text.AlignLeft
 
+    QtObject {
+        id: sharedSentenceEditors
+        property Item activeAddition: null
+    }
+
     Binding {
         target: theme
         property: "accentOverride"
@@ -183,6 +188,7 @@ ApplicationWindow {
             }
 
             WordCard {
+                sentenceEditors: sharedSentenceEditors
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.margins: 4
@@ -659,6 +665,7 @@ ApplicationWindow {
 
                     NotebookView {
                         id: notebook
+                        sentenceEditors: sharedSentenceEditors
                         headingSearchGap: Math.round(win.headingSearchGap * 1.2)
                         viewportHeight: Math.max(0, scroll.availableHeight - y - (win.shortWindow ? 18 : 26))
                         width: Math.min(760, page.width - 2 * win.pageMargin)
@@ -900,10 +907,10 @@ ApplicationWindow {
 
                                 SentenceNotes {
                                     id: aiDefinitionNotes
+                                    sentenceEditors: sharedSentenceEditors
                                     width: parent.width
                                     word: backend.word
                                     definition: win.sentenceFallback
-                                    onDefinitionChanged: originalSentence = null
                                     addBesideDefinition: true
                                     wordsBySentence: notebook.wordsBySentence
                                     linkTargets: notebook.linkTargets
@@ -912,22 +919,11 @@ ApplicationWindow {
                                     sentences: backend.dictionarySenses.find(sense =>
                                         !sense.partOfSpeech && sense.definition === definition)?.sentences ?? []
 
-                                    definitionContent: Text {
-                                        text: aiDefinitionNotes.linkedDefinition(aiDefinitionNotes.definition)
-                                        textFormat: Text.StyledText
-                                        linkColor: win.accentColor
+                                    definitionContent: SelectableDefinition {
+                                        markup: aiDefinitionNotes.linkedDefinition(aiDefinitionNotes.definition)
                                         color: win.textPrimary
                                         font.pixelSize: Typography.scaled(16, backend.fontSizePercent, Window.window)
-                                        wrapMode: Text.Wrap
                                         onLinkActivated: (link) => linkedWordDrawer.showWord(decodeURIComponent(link))
-                                        WordLinkPreview {
-                                            link: parent.hoveredLink
-                                            hoverPosition: aiDefinitionHover.point.position
-                                        }
-                                        HoverHandler {
-                                            id: aiDefinitionHover
-                                            cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                        }
                                     }
                                 }
                             }
@@ -1069,6 +1065,7 @@ ApplicationWindow {
                             }
 
                             ResultView {
+                                sentenceEditors: sharedSentenceEditors
                                 modelSettings: notebook.modelSettings
                                 width: parent.width
                                 compact: win.compact
