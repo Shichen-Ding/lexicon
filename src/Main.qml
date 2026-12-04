@@ -689,23 +689,14 @@ ApplicationWindow {
                         }
                     }
 
-                    ToolButton {
-                        ClickCursor {}
-                        icon.source: "qrc:/icons/arrow-left.svg"
-                        icon.width: 20
-                        icon.height: 20
-                        display: AbstractButton.IconOnly
-                        Accessible.name: qsTr("Back to AI results")
-                        visible: !win.sentenceMode && !!win.sentenceLookup && win.sentenceTerms.length > 0
-                        onClicked: {
-                            search.setText(win.submittedSentence)
-                            win.setSentenceMode(true)
-                        }
-                    }
-
                     SourceBar {
                         width: parent.width
                         showingAiDefinition: !!win.sentenceFallback
+                        showAiBack: !!win.sentenceLookup && win.sentenceTerms.length > 0
+                        onAiBackRequested: {
+                            search.setText(win.submittedSentence)
+                            win.setSentenceMode(true)
+                        }
                         aiDefinitionAvailable: win.aiDefinitionAvailable
                         onDictionarySelected: (source) => win.selectDictionarySource(source)
                         onAiDefinitionSelected: win.definitionSourceChoice = "ai"

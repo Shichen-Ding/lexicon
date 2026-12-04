@@ -101,6 +101,40 @@ bool usefulSentenceTerm(const QString &term)
     return !term.isEmpty() && !standaloneStopWords.contains(term.toCaseFolded()) && !affix.match(term).hasMatch();
 }
 
+QVariantList normalizeSentenceItems(const QVariantList &values)
+{
+    // An onset takes a complement. Keep the headword and leave the context in the meaning.
+    static const QRegularExpression onsetComplement(QStringLiteral(R"(\A(onset) of .+\z)"),
+                                                     QRegularExpression::CaseInsensitiveOption);
+    QVariantList items;
+    QMap<QString, qsizetype> indexes;
+    QSet<QString> exactTerms;
+    for (const auto &value : values) {
+        const auto item = value.toMap();
+        const auto rawTerm = item.value("term").toString().simplified();
+        const auto complement = onsetComplement.match(rawTerm);
+        const auto term = complement.hasMatch() ? complement.captured(1) : rawTerm;
+        const auto meaning = item.value("meaning").toString().simplified();
+        if (!usefulSentenceTerm(term) || term.size() > 120 || meaning.isEmpty())
+            continue;
+
+        const auto key = term.toCaseFolded();
+        const QVariantMap normalized{{"term", term}, {"meaning", meaning.left(360)}};
+        if (indexes.contains(key)) {
+            if (!complement.hasMatch() && !exactTerms.contains(key)) {
+                items[indexes.value(key)] = normalized;
+                exactTerms.insert(key);
+            }
+        } else if (items.size() < 12) {
+            indexes.insert(key, items.size());
+            items.append(normalized);
+            if (!complement.hasMatch())
+                exactTerms.insert(key);
+        }
+    }
+    return items;
+}
+
 QSet<QString> contextKeywords(const QString &text)
 {
     static const QRegularExpression token(QStringLiteral(R"(\p{L}{4,})"));
@@ -1488,7 +1522,7 @@ bool Backend::restoreSentenceAnalysis(const QString &sentence)
     const auto key = sentenceAnalysisKey(sentence);
     if (!m_writingSettings.contains(key))
         return false;
-    const auto items = m_writingSettings.value(key).toList();
+    const auto items = normalizeSentenceItems(m_writingSettings.value(key).toList());
     QStringList terms;
     for (const auto &item : items)
         terms.append(item.toMap().value("term").toString());
@@ -1512,6 +1546,9 @@ void Backend::analyzeSentence(const QString &sentence, const QString &endpoint,
         QStringLiteral("Analyze the supplied sentence for a dictionary user. Identify useful words, idioms, "
                        "phrasal verbs, and other expressions that are actually used in the sentence. Give canonical "
                        "dictionary lookup terms, allowing for inflection, inserted words and discontinuous phrases. "
+                       "Use the headword alone for transparent combinations with a sentence-specific object. "
+                       "For example, return 'onset' for 'the onset of summer' and keep 'summer' in the explanation. "
+                       "Keep established idioms and phrasal verbs intact. "
                        "Include an inserted word on its own if its contextual role is useful. For example, "
                        "in 'hit the nail right on the head', include 'hit the nail on the head' and 'right' "
                        "as an intensifier. Explain each term's meaning in this context in one short sentence. "
@@ -1522,21 +1559,7 @@ void Backend::analyzeSentence(const QString &sentence, const QString &endpoint,
                        "string fields term and meaning. Put the most useful expressions first.")
             + (regenerate ? QStringLiteral(" Reassess the sentence independently and look for overlooked expressions.") : QString{}),
         QJsonObject{{"sentence", input}}, [this, cacheKey](const QJsonObject &result, const QString &error) {
-            QVariantList items;
-            QStringList terms;
-            QSet<QString> seen;
-            for (const auto &value : result.value("items").toArray()) {
-                const auto item = value.toObject();
-                const auto term = item.value("term").toString().simplified();
-                const auto meaning = item.value("meaning").toString().simplified();
-                if (!usefulSentenceTerm(term) || term.size() > 120 || meaning.isEmpty() || seen.contains(term.toCaseFolded()))
-                    continue;
-                seen.insert(term.toCaseFolded());
-                terms.append(term);
-                items.append(QVariantMap{{"term", term}, {"meaning", meaning.left(360)}});
-                if (items.size() == 12)
-                    break;
-            }
+            const auto items = normalizeSentenceItems(result.value("items").toArray().toVariantList());
             const bool valid = error.isEmpty() && result.value("items").isArray();
             if (valid) {
                 m_writingSettings.setValue(cacheKey, items);
@@ -1544,12 +1567,16 @@ void Backend::analyzeSentence(const QString &sentence, const QString &endpoint,
             }
             if (valid && !items.isEmpty()) {
                 updateNotebook([&](QVariantList &updated) {
-                    for (const auto &value : std::as_const(items)) {
+                    for (const auto &value : items) {
                         const auto item = value.toMap();
-                        storeContextDefinition(updated, item.value("term").toString(), item.value("meaning").toString());
+                        const auto term = item.value("term").toString();
+                        storeContextDefinition(updated, term, item.value("meaning").toString());
                     }
                     return true;
                 });
+                QStringList terms;
+                for (const auto &value : items)
+                    terms.append(value.toMap().value("term").toString());
                 addToHistory(terms);
             }
             emit sentenceAnalyzed(items, !valid && error.isEmpty()

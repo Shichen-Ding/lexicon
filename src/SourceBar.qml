@@ -13,8 +13,24 @@ Flow {
     property color accent: theme.accent
     property bool showingAiDefinition: false
     property bool aiDefinitionAvailable: false
+    property bool showAiBack: false
+    signal aiBackRequested()
     signal dictionarySelected(string source)
     signal aiDefinitionSelected()
+
+    ToolButton {
+        visible: root.showAiBack
+        width: 30
+        height: 30
+        padding: 4
+        icon.source: "qrc:/icons/arrow-left.svg"
+        icon.width: 20
+        icon.height: 20
+        display: AbstractButton.IconOnly
+        Accessible.name: qsTr("Back to AI results")
+        ClickCursor {}
+        onClicked: root.aiBackRequested()
+    }
 
     Repeater {
         model: Array.from(backend.sources).concat([{ id: "ai", name: qsTr("AI Definition") }])
