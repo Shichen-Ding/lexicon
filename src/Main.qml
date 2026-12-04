@@ -235,6 +235,8 @@ ApplicationWindow {
     }
 
     function analyzeSentence(regenerate) {
+        if (analyzingSentence || !sentenceInput.text.trim())
+            return
         submittedSentence = sentenceInput.text
         if (!regenerate && backend.restoreSentenceAnalysis(submittedSentence)) {
             scroll.contentItem.contentY = 0
@@ -590,7 +592,7 @@ ApplicationWindow {
                                     id: sentenceFontMetrics
                                     font: search.field.font
                                 }
-                                placeholderText: qsTr("Paste a sentence to analyze")
+                                placeholderText: qsTr("Paste a sentence and press Enter")
                                 Accessible.name: qsTr("Sentence to analyze")
                                 background: null
                                 topInset: 0
@@ -601,6 +603,16 @@ ApplicationWindow {
                                 font: search.field.font
                                 wrapMode: TextEdit.Wrap
                                 readOnly: win.analyzingSentence
+
+                                Keys.onPressed: (event) => {
+                                    const modified = event.modifiers & (Qt.ShiftModifier | Qt.ControlModifier
+                                        | Qt.AltModifier | Qt.MetaModifier)
+                                    if (!modified && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
+                                        event.accepted = true
+                                        win.analyzeSentence(false)
+                                    }
+                                }
+
                                 onTextChanged: {
                                     win.sentenceTerms = []
                                     win.hasSentenceAnalysis = false
@@ -631,13 +643,12 @@ ApplicationWindow {
                     Flow {
                         width: parent.width
                         spacing: 8
-                        visible: win.sentenceMode
+                        visible: win.sentenceMode && (win.analyzingSentence || win.hasSentenceAnalysis)
 
-                        Button {
-                            ClickCursor {}
-                            text: win.analyzingSentence ? qsTr("Analyzing…") : qsTr("Analyze sentence")
-                            enabled: !notebook.modelSettings.busy && sentenceInput.text.trim().length > 0
-                            onClicked: win.analyzeSentence(false)
+                        Label {
+                            visible: win.analyzingSentence
+                            text: qsTr("Analyzing…")
+                            color: win.textSecondary
                         }
 
                         Button {
