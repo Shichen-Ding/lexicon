@@ -507,7 +507,7 @@ void Backend::applyAnswer(QNetworkReply *reply, quint64 request, const QString &
 void Backend::showEntries(const QString &word, const QVariantList &entries)
 {
     m_entries = entries;
-    addToHistory(word);
+    addToHistory({word});
     setStatus("found");
     emit resultChanged();
 }
@@ -555,6 +555,9 @@ void Backend::lookInOtherDictionaries(const QString &word)
 
 void Backend::showMissing(const QString &word)
 {
+    const bool hasContextDefinition = !savedContextDefinition().isEmpty();
+    if (hasContextDefinition)
+        addToHistory({word});
     if (word.contains(' ')) {
         for (auto phrase = localPhrases.cbegin(); phrase != localPhrases.cend(); ++phrase) {
             if (containsWholePhrase(word, phrase.key()))
@@ -595,7 +598,7 @@ void Backend::showMissing(const QString &word)
             }
             emit resultChanged();
         });
-    } else if (m_spellingHint.isEmpty() && savedContextDefinition().isEmpty()) {
+    } else if (m_spellingHint.isEmpty() && !hasContextDefinition) {
         trySpellingCorrection(word);
     }
     setStatus("missing");
@@ -745,15 +748,18 @@ void Backend::setSuggestions(const QStringList &suggestions)
     emit suggestionsChanged();
 }
 
-void Backend::addToHistory(const QString &word)
+void Backend::addToHistory(const QStringList &words)
 {
-    if (word.isEmpty())
+    if (words.isEmpty())
         return;
     auto lookups = m_historyState.value("lookups").toObject();
     auto at = std::max(QDateTime::currentMSecsSinceEpoch(), m_historyState.value("cleared").toInteger() + 1);
     for (const auto &lookup : lookups)
         at = std::max(at, lookup.toObject().value("at").toInteger() + 1);
-    lookups[word.toCaseFolded()] = QJsonObject{{"word", word}, {"at", at}};
+    for (auto it = words.crbegin(); it != words.crend(); ++it) {
+        if (!it->isEmpty())
+            lookups[it->toCaseFolded()] = QJsonObject{{"word", *it}, {"at", at++}};
+    }
     m_historyState["lookups"] = lookups;
     rebuildHistory();
     saveState();
@@ -1360,6 +1366,7 @@ void Backend::analyzeSentence(const QString &sentence, const QString &endpoint,
                        "string fields term and meaning. Put the most useful expressions first."),
         QJsonObject{{"sentence", input}}, [this](const QJsonObject &result, const QString &error) {
             QVariantList items;
+            QStringList terms;
             QSet<QString> seen;
             for (const auto &value : result.value("items").toArray()) {
                 const auto item = value.toObject();
@@ -1368,6 +1375,7 @@ void Backend::analyzeSentence(const QString &sentence, const QString &endpoint,
                 if (term.isEmpty() || term.size() > 120 || meaning.isEmpty() || seen.contains(term.toCaseFolded()))
                     continue;
                 seen.insert(term.toCaseFolded());
+                terms.append(term);
                 items.append(QVariantMap{{"term", term}, {"meaning", meaning.left(360)}});
                 if (items.size() == 12)
                     break;
@@ -1380,6 +1388,7 @@ void Backend::analyzeSentence(const QString &sentence, const QString &endpoint,
                     }
                     return true;
                 });
+                addToHistory(terms);
             }
             emit sentenceAnalyzed(items, error.isEmpty() && items.isEmpty()
                 ? tr("The model did not return any dictionary terms. Try another sentence.") : error);

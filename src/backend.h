@@ -219,7 +219,7 @@ private:
     void setStatus(const QString &status);
     void setSuggestions(const QStringList &suggestions);
     QStringList savedContextSuggestions(const QString &query) const;
-    void addToHistory(const QString &word);
+    void addToHistory(const QStringList &words);
     void mergeHistory(const QJsonObject &remote);
     void rebuildHistory();
     void setSavedRecords(const QVariantList &records);
