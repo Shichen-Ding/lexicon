@@ -437,7 +437,7 @@ Column {
             { label: qsTr("Dictionaries"), icon: "dictionary" }
         ]
         onSectionChanged: {
-            settingsScrollStep.stop()
+            settingsPageHint.stop()
             settingsPage.contentItem.contentY = 0
         }
 
@@ -446,6 +446,7 @@ Column {
 
             ScrollView {
                 id: settingsNavigation
+                clip: true
                 Layout.preferredWidth: settingsDialog.width < 400 ? 122 : 150
                 Layout.fillHeight: true
                 contentWidth: availableWidth
@@ -768,86 +769,19 @@ Column {
                 }
             }
 
-            Item {
-                id: settingsScrollHint
+            SettingsScrollHint {
+                id: settingsPageHint
                 objectName: "settingsScrollHint"
-                parent: settingsPage
-                z: 2
-                anchors.left: parent.left
-                anchors.leftMargin: settingsPage.leftPadding
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: settingsPage.bottomPadding
-                width: settingsPage.availableWidth
-                height: Math.min(34, settingsPage.availableHeight)
-
-                readonly property Flickable viewport: settingsPage.contentItem
-                readonly property real bottomY: viewport
-                    ? viewport.originY + Math.max(0, viewport.contentHeight - viewport.height) : 0
-                readonly property bool canScrollDown: !!viewport && bottomY - viewport.contentY > 1
-                readonly property color backgroundColor: settingsDialog.background.color
-                onBottomYChanged: {
-                    if (settingsScrollStep.running && settingsScrollStep.to > bottomY) {
-                        settingsScrollStep.stop()
-                        viewport.returnToBounds()
-                    }
-                }
-                opacity: canScrollDown ? 1 : 0
-                visible: opacity > 0
-
-                Behavior on opacity {
-                    NumberAnimation { duration: 150 }
-                }
-
-                Rectangle {
-                    anchors.fill: parent
-                    gradient: Gradient {
-                        GradientStop {
-                            position: 0
-                            color: Qt.rgba(settingsScrollHint.backgroundColor.r,
-                                settingsScrollHint.backgroundColor.g, settingsScrollHint.backgroundColor.b, 0)
-                        }
-                        GradientStop { position: 1; color: settingsScrollHint.backgroundColor }
-                    }
-                }
-
-                ToolButton {
-                    objectName: "settingsScrollDown"
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottom: parent.bottom
-                    width: 28
-                    height: 23
-                    padding: 0
-                    background: null
-                    display: AbstractButton.IconOnly
-                    icon.source: "qrc:/icons/chevron-down.svg"
-                    icon.width: 12
-                    icon.height: 12
-                    icon.color: "#9898a2"
-                    enabled: settingsScrollHint.canScrollDown
-                    Accessible.name: qsTr("Scroll down")
-                    ClickCursor {}
-                    onClicked: {
-                        settingsScrollStep.stop()
-                        const viewport = settingsScrollHint.viewport
-                        settingsScrollStep.to = Math.min(settingsScrollHint.bottomY,
-                            viewport.contentY + viewport.height * 0.7)
-                        settingsScrollStep.start()
-                    }
-                }
-
-                NumberAnimation {
-                    id: settingsScrollStep
-                    target: settingsScrollHint.viewport
-                    property: "contentY"
-                    duration: 220
-                    easing.type: Easing.OutCubic
-                }
-
-                Connections {
-                    target: settingsScrollHint.viewport
-                    function onMovementStarted() { settingsScrollStep.stop() }
-                }
+                scrollView: settingsPage
+                backgroundColor: settingsDialog.background.color
             }
+
+            SettingsScrollHint {
+                objectName: "settingsNavigationHint"
+                scrollView: settingsNavigation
+                backgroundColor: settingsDialog.background.color
+            }
+
         }
     }
 
