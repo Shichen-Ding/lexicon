@@ -599,7 +599,7 @@ ApplicationWindow {
                                 topPadding: Math.max(0, (search.implicitHeight - sentenceFontMetrics.height) / 2)
                                 bottomPadding: topPadding
                                 leftPadding: sentenceWand.x + sentenceWand.width + 12
-                                rightPadding: 16
+                                rightPadding: clearSentenceInput.visible ? clearSentenceInput.width + 10 : 16
                                 font: search.field.font
                                 wrapMode: TextEdit.Wrap
                                 readOnly: win.analyzingSentence
@@ -618,6 +618,34 @@ ApplicationWindow {
                                     win.hasSentenceAnalysis = false
                                     win.sentenceError = ""
                                 }
+                            }
+                        }
+
+                        ToolButton {
+                            id: clearSentenceInput
+                            objectName: "clearAiSearchButton"
+                            parent: sentenceField
+                            anchors.right: parent.right
+                            anchors.rightMargin: 6
+                            y: (search.implicitHeight - height) / 2
+                            z: 1
+                            width: 32
+                            height: 32
+                            visible: sentenceField.visible && sentenceInput.length > 0
+                            focusPolicy: Qt.TabFocus
+                            display: AbstractButton.IconOnly
+                            icon.source: "qrc:/icons/clear.svg"
+                            icon.width: 16
+                            icon.height: 16
+                            Accessible.name: qsTr("Clear AI search")
+                            ClickCursor {}
+                            HoverTip {
+                                text: parent.Accessible.name
+                                visible: parent.hovered
+                            }
+                            onClicked: {
+                                sentenceInput.clear()
+                                sentenceInput.forceActiveFocus()
                             }
                         }
 
