@@ -742,10 +742,17 @@ ApplicationWindow {
                         line: win.lineColor
                     }
 
-                    Button {
+                    ToolButton {
                         ClickCursor {}
-                        text: qsTr("Regenerate AI definition")
-                        flat: true
+                        display: AbstractButton.IconOnly
+                        icon.source: "qrc:/icons/update.svg"
+                        icon.width: 20
+                        icon.height: 20
+                        Accessible.name: qsTr("Regenerate AI definition")
+                        HoverTip {
+                            text: parent.Accessible.name
+                            visible: parent.hovered
+                        }
                         visible: !win.sentenceMode && win.hasSentenceContext
                         enabled: !win.analyzingSentence && !notebook.modelSettings.busy
                             && !!search.field.text.trim()
