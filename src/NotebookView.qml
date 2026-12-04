@@ -429,12 +429,27 @@ Column {
             color: "transparent"
             border.color: checkBox.checked || checkBox.visualFocus ? theme.accent : "#9898a2"
 
-            Text {
+            Canvas {
                 anchors.centerIn: parent
+                width: 11
+                height: 11
                 visible: checkBox.checked
-                text: "×"
-                color: theme.accent
-                font.pixelSize: 17
+                property color strokeColor: theme.accent
+                onStrokeColorChanged: requestPaint()
+
+                onPaint: {
+                    const ctx = getContext("2d")
+                    ctx.reset()
+                    ctx.strokeStyle = strokeColor
+                    ctx.lineWidth = 1.5
+                    ctx.lineCap = "round"
+                    ctx.beginPath()
+                    ctx.moveTo(2, 2)
+                    ctx.lineTo(9, 9)
+                    ctx.moveTo(9, 2)
+                    ctx.lineTo(2, 9)
+                    ctx.stroke()
+                }
             }
         }
     }
