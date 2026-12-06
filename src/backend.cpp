@@ -276,6 +276,25 @@ QString originalSenseDefinition(const QVariantMap &sense)
     return sense.value("originalDefinition", sense.value("definition")).toString();
 }
 
+bool hasRecordedSentences(const QVariantList &senses)
+{
+    return std::any_of(senses.cbegin(), senses.cend(), [](const QVariant &sense) {
+        return !sense.toMap().value("sentences").toStringList().isEmpty();
+    });
+}
+
+void markNotebookActivity(QVariantMap &entry)
+{
+    QStringList dates = entry.value("activityDates").toStringList();
+    for (const auto &date : {QDateTime::fromString(entry.value("updated").toString(), Qt::ISODate).toLocalTime().date(),
+                             QDate::currentDate()}) {
+        const auto day = date.toString(Qt::ISODate);
+        if (!day.isEmpty() && !dates.contains(day))
+            dates.append(day);
+    }
+    entry["activityDates"] = dates;
+}
+
 bool isDictionaryOnly(const QVariantMap &sense)
 {
     return sense.contains("originalDefinition") && sense.value("sentences").toStringList().isEmpty();
@@ -289,6 +308,9 @@ void storeNotebookSenses(QVariantList &entries, qsizetype index, QVariantMap ent
             return candidate.id == source;
         }))
         entry["source"] = source;
+    const auto previousSenses = entry.value("senses").toList();
+    if (previousSenses != senses && hasRecordedSentences(senses))
+        markNotebookActivity(entry);
     entry["senses"] = senses;
     entry["updated"] = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
     if (!entry.contains("created"))
@@ -2002,6 +2024,13 @@ bool Backend::importNotebook(const QUrl &source)
                     || (field == "created" ? importedDate < localDate : importedDate > localDate)))
                     entry[field] = imported.value(field);
             }
+            auto activityDates = entry.value("activityDates").toStringList();
+            for (const auto &date : imported.value("activityDates").toStringList()) {
+                if (!activityDates.contains(date))
+                    activityDates.append(date);
+            }
+            if (!activityDates.isEmpty())
+                entry["activityDates"] = activityDates;
             for (auto field = imported.cbegin(); field != imported.cend(); ++field) {
                 if (!entry.contains(field.key()))
                     entry.insert(field.key(), field.value());
@@ -2036,6 +2065,8 @@ bool Backend::renameNotebookWord(const QString &word, const QString &replacement
         if (entry.value("word") == headword)
             return true;
 
+        if (hasRecordedSentences(entry.value("senses").toList()))
+            markNotebookActivity(entry);
         entry["word"] = headword;
         entry["updated"] = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
         updated.removeAt(index);

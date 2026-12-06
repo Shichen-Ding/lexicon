@@ -49,6 +49,7 @@
         <file alias="NotebookView.qml">NotebookView.qml</file>
         <file>ShortcutSettings.qml</file>
         <file>WritingNotebook.qml</file>
+        <file>ActivityCalendar.qml</file>
         <file>ModelSettings.qml</file>
         <file>WritingFeedback.qml</file>
         <file>StructuredExercise.qml</file>

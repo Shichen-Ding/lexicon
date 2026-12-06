@@ -277,6 +277,23 @@ private slots:
                                              "He manned the counter."), verb);
     }
 
+    void wordbookActivityKeepsEarlierEditDates()
+    {
+        QTemporaryDir dir;
+        write(dir.path() + "/notebook.json",
+              R"([{"word":"run","created":"2020-01-01T12:00:00","updated":"2020-01-02T12:00:00",
+                   "senses":[{"partOfSpeech":"verb","definition":"Move quickly","sentences":["I run."]}]}])");
+        Backend backend(dir.path());
+        QVERIFY(backend.saveSentence("run", "verb", "Move quickly", "I run every day."));
+        QVERIFY(backend.saveSentence("run", "verb", "Move quickly", "I run every morning."));
+
+        Backend reopened(dir.path());
+        const auto word = reopened.notebook().first().toMap();
+        QCOMPARE(word.value("created").toString(), QString("2020-01-01T12:00:00"));
+        QCOMPARE(word.value("activityDates").toStringList(),
+                 (QStringList{"2020-01-02", QDate::currentDate().toString(Qt::ISODate)}));
+    }
+
     void backendReadsHistory()
     {
         QTemporaryDir dir;
