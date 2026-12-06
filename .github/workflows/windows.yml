@@ -111,7 +111,9 @@ jobs:
             throw "The updater did not preserve existing files or deploy package contents."
           }
 
-          Copy-Item "$env:SystemRoot/System32/where.exe" "$installed/lexicon.exe" -Force
+          $installed = "$env:RUNNER_TEMP/Lexicon background update fixture"
+          New-Item -ItemType Directory -Path $installed -Force | Out-Null
+          Copy-Item "$env:SystemRoot/System32/where.exe" "$installed/lexicon.exe"
           New-Item -ItemType Directory -Path $staging -Force | Out-Null
           Compress-Archive -Path "$incoming/*" -DestinationPath "$staging/update.zip"
           $prefs = "$installed/state.json"
