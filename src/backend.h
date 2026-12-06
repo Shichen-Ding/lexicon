@@ -103,7 +103,7 @@ public:
     bool installingUpdate() const { return m_installingUpdate; }
     bool updatePending() const { return !m_pendingUpdateVersion.isEmpty(); }
     bool canInstallUpdate() const { return !m_updateAsset.isEmpty(); }
-    Q_INVOKABLE void installUpdate(bool background = false);
+    Q_INVOKABLE void installUpdate(bool background = false, bool useMirror = false);
     bool automaticUpdates() const { return m_automaticUpdates; }
     void setAutomaticUpdates(bool enabled);
     QString whatsNew() const { return m_whatsNew; }

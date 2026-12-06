@@ -372,19 +372,29 @@ private slots:
     }
 
 #ifdef Q_OS_LINUX
+    void updateReportsDownloadedBytesAndVerificationFailure_data()
+    {
+        QTest::addColumn<bool>("useMirror");
+        QTest::newRow("GitHub") << false;
+        QTest::newRow("GH-Proxy") << true;
+    }
+
     void updateReportsDownloadedBytesAndVerificationFailure()
     {
         if (QSysInfo::currentCpuArchitecture() != "x86_64")
             QSKIP("The Linux release package targets x86-64.");
+        QFETCH(bool, useMirror);
 
         QTemporaryDir dir;
         const auto gh = dir.filePath("gh");
+        const auto curl = dir.filePath("curl");
         write(gh, R"(#!/bin/sh
 case "$*" in
     *releases/latest)
         echo '{"tag_name":"v99.0.0","assets":[{"id":42,"name":"lexicon-99.0.0-1-x86_64.pkg.tar.zst","size":1024,"digest":"sha256:0000000000000000000000000000000000000000000000000000000000000000"}]}'
         ;;
     *releases/assets/42)
+        test ! -f "${0%/gh}/expect-mirror" || exit 1
         head -c 512 /dev/zero
         sleep 1
         head -c 512 /dev/zero
@@ -392,7 +402,19 @@ case "$*" in
     *) exit 1 ;;
 esac
 )");
+        write(curl, "#!/bin/sh\n"
+              "test \"$1\" = --disable || exit 1\n"
+              "for url do :; done\n"
+              "test \"$url\" = 'https://gh-proxy.com/https://github.com/Shichen-Ding/lexicon/"
+              "releases/download/v99.0.0/lexicon-99.0.0-1-x86_64.pkg.tar.zst' || exit 1\n"
+              "head -c 512 /dev/zero\n"
+              "sleep 1\n"
+              "head -c 512 /dev/zero\n");
         QVERIFY(QFile::setPermissions(gh, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+        if (useMirror) {
+            QVERIFY(QFile::setPermissions(curl, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+            write(dir.filePath("expect-mirror"), "");
+        }
         const auto originalPath = qgetenv("PATH");
         const auto originalVersion = QCoreApplication::applicationVersion();
         const auto restoreEnvironment = qScopeGuard([&] {
@@ -407,7 +429,7 @@ esac
         connect(&backend, &Backend::updateCheckChanged, this, [&] { stages.append(backend.updateStatus()); });
         backend.checkForUpdates(true);
         QTRY_VERIFY(backend.canInstallUpdate());
-        backend.installUpdate();
+        backend.installUpdate(false, useMirror);
         QCOMPARE(backend.updateProgress(), 0.0);
         QTRY_COMPARE(backend.updateProgress(), 0.5);
         QVERIFY(backend.updateDetail().contains("512"));

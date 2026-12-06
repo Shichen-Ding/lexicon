@@ -320,10 +320,36 @@ void Backend::finishBackgroundUpdate(const QString &version)
     emit updateCheckChanged();
 }
 
-void Backend::installUpdate(bool background)
+void Backend::installUpdate(bool background, bool useMirror)
 {
     if (!canInstallUpdate() || checkingForUpdates() || installingUpdate())
         return;
+
+    const auto asset = m_updateAsset;
+    QString program;
+    QStringList arguments;
+    if (useMirror) {
+#ifdef Q_OS_WIN
+        const auto curl = QDir(qEnvironmentVariable("SystemRoot")).filePath("System32/curl.exe");
+        program = QFileInfo(curl).isExecutable() ? curl : QString{};
+#else
+        program = QStandardPaths::findExecutable("curl");
+#endif
+        if (program.isEmpty()) {
+            updateFailed(tr("Could not find curl for the mirror download. Choose GitHub to try the direct download."));
+            return;
+        }
+        const auto url = QStringLiteral("https://gh-proxy.com/https://github.com/Shichen-Ding/lexicon/releases/download/v%1/%2")
+            .arg(m_updateVersion, asset.value("name").toString());
+        arguments = {"--disable", "--fail", "--silent", "--show-error", "--location", "--proto", "=https",
+                     "--proto-redir", "=https", "--connect-timeout", "20", "--max-time", "175",
+                     "--max-filesize", QString::number(asset.value("size").toInteger()), url};
+    } else {
+        program = gitHubExecutable(gitHubEnvironment());
+        const auto endpoint = QStringLiteral("repos/Shichen-Ding/lexicon/releases/assets/%1")
+            .arg(asset.value("id").toInteger());
+        arguments = {"api", "--hostname", "github.com", "-H", "Accept: application/octet-stream", endpoint};
+    }
 
     const auto staging = std::make_shared<QTemporaryDir>();
     if (!staging->isValid()) {
@@ -336,21 +362,19 @@ void Backend::installUpdate(bool background)
     const QString package = staging->filePath(m_updateAsset.value("name").toString());
 #endif
     const QString application = QCoreApplication::applicationFilePath();
-    const auto asset = m_updateAsset;
     m_installingUpdate = true;
     m_updateBytes = 0;
     m_updateTotalBytes = asset.value("size").toInteger();
-    m_updateStatus = tr("Downloading Lexicon %1…").arg(m_updateVersion);
+    m_updateStatus = useMirror ? tr("Downloading Lexicon %1 via GH-Proxy…").arg(m_updateVersion)
+                               : tr("Downloading Lexicon %1…").arg(m_updateVersion);
     m_updateDetail.clear();
     emit updateCheckChanged();
 
-    const QString endpoint = QStringLiteral("repos/Shichen-Ding/lexicon/releases/assets/%1")
-        .arg(asset.value("id").toInteger());
-    runUpdateProcess(gitHubExecutable(gitHubEnvironment()),
-        {"api", "--hostname", "github.com", "-H", "Accept: application/octet-stream", endpoint}, 180000,
-        [this, staging, package, asset, application, background](bool downloaded, const QByteArray &) {
+    runUpdateProcess(program, arguments, 180000,
+        [this, staging, package, asset, application, background, useMirror](bool downloaded, const QByteArray &) {
             if (!downloaded) {
-                updateFailed(tr("The update could not be downloaded. Try again."));
+                updateFailed(useMirror ? tr("GH-Proxy could not download the update. Try again or switch to GitHub.")
+                                       : tr("The update could not be downloaded. Try again or select GH-Proxy."));
                 return;
             }
             m_updateTotalBytes = 0;

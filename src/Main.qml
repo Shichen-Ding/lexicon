@@ -122,6 +122,7 @@ ApplicationWindow {
         title: qsTr("Lexicon update available")
         property string version: ""
         property string releaseUrl: ""
+        onOpened: useUpdateMirror.checked = false
 
         ColumnLayout {
             width: parent.width
@@ -131,6 +132,15 @@ ApplicationWindow {
                 text: qsTr("Lexicon %1 is available. You're using %2.")
                     .arg(updateCard.version).arg(Qt.application.version)
                 wrapMode: Text.Wrap
+            }
+
+            CheckBox {
+                id: useUpdateMirror
+                Layout.fillWidth: true
+                visible: backend.canInstallUpdate
+                enabled: !backend.installingUpdate && !backend.checkingForUpdates
+                text: qsTr("Download via GH-Proxy")
+                ClickCursor {}
             }
 
             Label {
@@ -159,7 +169,7 @@ ApplicationWindow {
                 enabled: !backend.installingUpdate && !backend.checkingForUpdates
                 onClicked: {
                     if (backend.canInstallUpdate)
-                        backend.installUpdate()
+                        backend.installUpdate(false, useUpdateMirror.checked)
                     else if (Qt.openUrlExternally(updateCard.releaseUrl))
                         updateCard.close()
                 }
