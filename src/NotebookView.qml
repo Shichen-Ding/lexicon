@@ -660,6 +660,10 @@ Column {
                             text: backend.updateStatus
                             wrapMode: Text.Wrap
                         }
+
+                        UpdateProgress {
+                            Layout.fillWidth: true
+                        }
                     }
 
                     ColumnLayout {

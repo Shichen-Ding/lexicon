@@ -55,6 +55,8 @@ class Backend : public QObject {
     Q_PROPERTY(bool automaticUpdates READ automaticUpdates WRITE setAutomaticUpdates NOTIFY automaticUpdatesChanged)
     Q_PROPERTY(QString whatsNew READ whatsNew CONSTANT)
     Q_PROPERTY(QString updateStatus READ updateStatus NOTIFY updateCheckChanged)
+    Q_PROPERTY(double updateProgress READ updateProgress NOTIFY updateCheckChanged)
+    Q_PROPERTY(QString updateDetail READ updateDetail NOTIFY updateCheckChanged)
     Q_PROPERTY(bool githubSyncEnabled READ githubSyncEnabled NOTIFY githubSyncChanged)
     Q_PROPERTY(bool githubSyncBusy READ githubSyncBusy NOTIFY githubSyncChanged)
     Q_PROPERTY(QString githubSyncStatus READ githubSyncStatus NOTIFY githubSyncChanged)
@@ -95,6 +97,8 @@ public:
 
     bool checkingForUpdates() const { return m_releaseCheck != nullptr; }
     QString updateStatus() const { return m_updateStatus; }
+    double updateProgress() const;
+    QString updateDetail() const;
     Q_INVOKABLE void checkForUpdates(bool manual);
     bool installingUpdate() const { return m_installingUpdate; }
     bool updatePending() const { return !m_pendingUpdateVersion.isEmpty(); }
@@ -289,6 +293,9 @@ private:
     void loadWhatsNew();
     void saveUpdateNotes();
     QString m_updateStatus;
+    QString m_updateDetail;
+    qint64 m_updateBytes = 0;
+    qint64 m_updateTotalBytes = 0;
     QString m_lastOfferedUpdate;
     QTimer m_gitHubTimeout;
     std::unique_ptr<QLockFile> m_syncLock;

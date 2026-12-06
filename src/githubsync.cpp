@@ -9,6 +9,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
+#include <QLocale>
 #include <QProcessEnvironment>
 #include <QRegularExpression>
 #include <QSaveFile>
@@ -244,8 +245,20 @@ void Backend::runUpdateProcess(const QString &program, const QStringList &argume
         args->flags |= CREATE_NO_WINDOW;
     });
 #endif
-    if (!outputPath.isEmpty())
+    if (!outputPath.isEmpty()) {
         process->setStandardOutputFile(outputPath);
+        auto *progressTimer = new QTimer(process);
+        progressTimer->setInterval(150);
+        connect(progressTimer, &QTimer::timeout, this, [this, outputPath] {
+            const auto bytes = qMin(QFileInfo(outputPath).size(), m_updateTotalBytes);
+            if (bytes == m_updateBytes)
+                return;
+            m_updateBytes = bytes;
+            emit updateCheckChanged();
+        });
+        connect(process, &QProcess::started, progressTimer, qOverload<>(&QTimer::start));
+        connect(process, &QProcess::finished, progressTimer, &QTimer::stop);
+    }
     const auto complete = [this, process, done = std::move(done)](bool ok) {
         m_updateProcess = nullptr;
         process->deleteLater();
@@ -265,9 +278,25 @@ void Backend::runUpdateProcess(const QString &program, const QStringList &argume
     process->start(program, arguments);
 }
 
+double Backend::updateProgress() const
+{
+    return m_updateTotalBytes > 0 ? double(m_updateBytes) / m_updateTotalBytes : -1;
+}
+
+QString Backend::updateDetail() const
+{
+    if (m_updateTotalBytes <= 0)
+        return m_updateDetail;
+    const QLocale locale;
+    return tr("%1 of %2 downloaded").arg(locale.formattedDataSize(m_updateBytes),
+                                         locale.formattedDataSize(m_updateTotalBytes));
+}
+
 void Backend::updateFailed(const QString &message)
 {
     m_installingUpdate = false;
+    m_updateTotalBytes = 0;
+    m_updateDetail.clear();
     m_updateStatus = message;
     emit updateCheckChanged();
 }
@@ -284,6 +313,8 @@ void Backend::finishBackgroundUpdate(const QString &version)
 {
     m_pendingUpdateVersion = version;
     m_installingUpdate = false;
+    m_updateTotalBytes = 0;
+    m_updateDetail.clear();
     m_updateAsset = {};
     m_updateStatus = tr("Lexicon %1 will be ready the next time you open it.").arg(version);
     emit updateCheckChanged();
@@ -307,7 +338,10 @@ void Backend::installUpdate(bool background)
     const QString application = QCoreApplication::applicationFilePath();
     const auto asset = m_updateAsset;
     m_installingUpdate = true;
-    m_updateStatus = tr("Downloading and verifying the update…");
+    m_updateBytes = 0;
+    m_updateTotalBytes = asset.value("size").toInteger();
+    m_updateStatus = tr("Downloading Lexicon %1…").arg(m_updateVersion);
+    m_updateDetail.clear();
     emit updateCheckChanged();
 
     const QString endpoint = QStringLiteral("repos/Shichen-Ding/lexicon/releases/assets/%1")
@@ -315,9 +349,17 @@ void Backend::installUpdate(bool background)
     runUpdateProcess(gitHubExecutable(gitHubEnvironment()),
         {"api", "--hostname", "github.com", "-H", "Accept: application/octet-stream", endpoint}, 180000,
         [this, staging, package, asset, application, background](bool downloaded, const QByteArray &) {
+            if (!downloaded) {
+                updateFailed(tr("The update could not be downloaded. Try again."));
+                return;
+            }
+            m_updateTotalBytes = 0;
+            m_updateStatus = tr("Verifying the download…");
+            m_updateDetail = tr("Checking the package size and SHA-256 checksum.");
+            emit updateCheckChanged();
             QFile file(package);
             QCryptographicHash digest(QCryptographicHash::Sha256);
-            if (!downloaded || !file.open(QIODevice::ReadOnly)
+            if (!file.open(QIODevice::ReadOnly)
                 || file.size() != asset.value("size").toInteger() || !digest.addData(&file)
                 || QStringLiteral("sha256:") + QString::fromLatin1(digest.result().toHex())
                     != asset.value("digest").toString()) {
@@ -331,6 +373,10 @@ void Backend::installUpdate(bool background)
             }
 
 #ifdef Q_OS_WIN
+            m_updateStatus = tr("Preparing the Windows installer…");
+            m_updateDetail = background ? tr("Installation will continue after you close Lexicon.")
+                                        : tr("Lexicon will close and restart to finish the installation.");
+            emit updateCheckChanged();
             const QString script = staging->filePath("install-update.ps1");
             QFile source(":/install-update.ps1");
             QFile installer(script);
@@ -368,6 +414,9 @@ void Backend::installUpdate(bool background)
                 QCoreApplication::quit();
 #elif defined(Q_OS_LINUX)
             m_updateStatus = tr("Installing the update…");
+            m_updateDetail = application == "/usr/bin/lexicon"
+                ? tr("Installing the system package. Approve the authorization prompt if it appears.")
+                : tr("Extracting and replacing the Lexicon executable.");
             emit updateCheckChanged();
             if (application == "/usr/bin/lexicon") {
                 runUpdateProcess("/usr/bin/pkexec", {"/usr/bin/pacman", "-U", "--noconfirm", package}, 180000,

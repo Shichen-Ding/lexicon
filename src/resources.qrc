@@ -7,6 +7,7 @@
         <file>SettingsScrollHint.qml</file>
         <file>WordCard.qml</file>
         <file>install-update.ps1</file>
+        <file>UpdateProgress.qml</file>
         <file>ClickCursor.qml</file>
         <file>PageHeading.qml</file>
         <file>WordMap.qml</file>

@@ -139,6 +139,10 @@ ApplicationWindow {
                 visible: text.length > 0 && text !== qsTr("Lexicon %1 is available.").arg(updateCard.version)
                 wrapMode: Text.Wrap
             }
+
+            UpdateProgress {
+                Layout.fillWidth: true
+            }
         }
 
         footer: DialogButtonBox {

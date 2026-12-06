@@ -372,6 +372,51 @@ private slots:
     }
 
 #ifdef Q_OS_LINUX
+    void updateReportsDownloadedBytesAndVerificationFailure()
+    {
+        if (QSysInfo::currentCpuArchitecture() != "x86_64")
+            QSKIP("The Linux release package targets x86-64.");
+
+        QTemporaryDir dir;
+        const auto gh = dir.filePath("gh");
+        write(gh, R"(#!/bin/sh
+case "$*" in
+    *releases/latest)
+        echo '{"tag_name":"v99.0.0","assets":[{"id":42,"name":"lexicon-99.0.0-1-x86_64.pkg.tar.zst","size":1024,"digest":"sha256:0000000000000000000000000000000000000000000000000000000000000000"}]}'
+        ;;
+    *releases/assets/42)
+        head -c 512 /dev/zero
+        sleep 1
+        head -c 512 /dev/zero
+        ;;
+    *) exit 1 ;;
+esac
+)");
+        QVERIFY(QFile::setPermissions(gh, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+        const auto originalPath = qgetenv("PATH");
+        const auto originalVersion = QCoreApplication::applicationVersion();
+        const auto restoreEnvironment = qScopeGuard([&] {
+            qputenv("PATH", originalPath);
+            QCoreApplication::setApplicationVersion(originalVersion);
+        });
+        QVERIFY(qputenv("PATH", QFile::encodeName(dir.path()) + ':' + originalPath));
+        QCoreApplication::setApplicationVersion("0.1.8");
+
+        Backend backend(dir.filePath("state"));
+        QStringList stages;
+        connect(&backend, &Backend::updateCheckChanged, this, [&] { stages.append(backend.updateStatus()); });
+        backend.checkForUpdates(true);
+        QTRY_VERIFY(backend.canInstallUpdate());
+        backend.installUpdate();
+        QCOMPARE(backend.updateProgress(), 0.0);
+        QTRY_COMPARE(backend.updateProgress(), 0.5);
+        QVERIFY(backend.updateDetail().contains("512"));
+        QTRY_VERIFY(!backend.installingUpdate());
+        QVERIFY(stages.contains("Verifying the download…"));
+        QCOMPARE(backend.updateProgress(), -1.0);
+        QCOMPARE(backend.updateStatus(), QString("The update download could not be verified. Try again."));
+    }
+
     void githubSyncFindsMiseInstallFromDesktopPath()
     {
         QTemporaryDir dir;
