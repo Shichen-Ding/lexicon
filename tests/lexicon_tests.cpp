@@ -371,6 +371,35 @@ private slots:
         QVERIFY(!reopened.requestWordFrequency("unattested"));
     }
 
+#ifdef Q_OS_LINUX
+    void githubSyncFindsMiseInstallFromDesktopPath()
+    {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("mise/shims"));
+        QVERIFY(QDir(dir.path()).mkpath("mise/installs/gh/global/gh_test_linux_amd64/bin"));
+        const auto shim = dir.filePath("mise/shims/gh");
+        const auto executable = dir.filePath("mise/installs/gh/global/gh_test_linux_amd64/bin/gh");
+        write(shim, "#!/bin/sh\nexit 1\n");
+        write(executable, "#!/bin/sh\n"
+              "if [ \"$*\" = 'api --hostname github.com user' ]; then\n"
+              "  echo '{\"login\":\"tester\",\"node_id\":\"account\"}'\n"
+              "  exit 0\n"
+              "fi\n"
+              "exit 1\n");
+        const auto permissions = QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner;
+        QVERIFY(QFile::setPermissions(shim, permissions));
+        QVERIFY(QFile::setPermissions(executable, permissions));
+
+        const auto originalPath = qgetenv("PATH");
+        const auto restorePath = qScopeGuard([&] { qputenv("PATH", originalPath); });
+        QVERIFY(qputenv("PATH", QFile::encodeName(dir.filePath("mise/shims"))));
+        Backend backend(dir.filePath("state"));
+        backend.syncWithGitHub();
+        QTRY_COMPARE(backend.githubSyncStatus(), QString("Could not open the private Lexicon repository."));
+        QVERIFY(backend.githubSyncEnabled());
+    }
+#endif
+
     void githubSyncRestoresRemoteEditsAndProtectsConflicts()
     {
         QTemporaryDir cloud;

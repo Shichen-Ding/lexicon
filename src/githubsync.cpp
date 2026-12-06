@@ -59,10 +59,22 @@ QString gitHubExecutable([[maybe_unused]] const QProcessEnvironment &env)
     if (executable.endsWith("/mise/shims/gh")) {
         auto paths = env.value("PATH").split(QDir::listSeparator(), Qt::SkipEmptyParts);
         paths.removeAll(QFileInfo(executable).absolutePath());
-        if (!paths.isEmpty()) {
-            const auto installed = QStandardPaths::findExecutable("gh", paths);
-            if (!installed.isEmpty())
-                executable = installed;
+        const auto installed = paths.isEmpty() ? QString{} : QStandardPaths::findExecutable("gh", paths);
+        if (!installed.isEmpty())
+            return installed;
+
+        // Desktop launchers can inherit the shim without mise's activated tool paths.
+        const QDir shimDirectory(QFileInfo(executable).absolutePath());
+        for (const auto &alias : {QStringLiteral("global"), QStringLiteral("latest")}) {
+            const QDir tool(shimDirectory.absoluteFilePath("../installs/gh/" + alias));
+            QStringList candidates{tool.filePath("bin/gh"), tool.filePath("gh")};
+            for (const auto &directory : tool.entryList(QDir::Dirs | QDir::NoDotAndDotDot))
+                candidates.append(tool.filePath(directory + "/bin/gh"));
+            for (const auto &candidate : candidates) {
+                const QFileInfo file(candidate);
+                if (file.isFile() && file.isExecutable())
+                    return QDir::cleanPath(candidate);
+            }
         }
     }
 #endif
@@ -628,8 +640,9 @@ void Backend::runGitHub(const QStringList &arguments,
         const auto output = login ? QJsonObject{} : QJsonDocument::fromJson(stdoutData).object();
         const auto errors = QString::fromUtf8(login ? *loginOutput + stdoutData : m_gitHub.readAllStandardError());
         static const QRegularExpression httpCode("\\bHTTP (\\d{3})\\b");
-        if (exitCode != 0 && errors.contains("mise ERROR Failed to install")) {
-            finishGitHubSync(tr("GitHub CLI could not be installed. Install the github-cli package and try again."));
+        if (exitCode != 0 && (errors.contains("mise ERROR Failed to install")
+                              || errors.contains("mise ERROR No version is set for shim"))) {
+            finishGitHubSync(tr("GitHub CLI is unavailable. Install the github-cli package and try again."));
             return;
         }
         int status = httpCode.match(errors).captured(1).toInt();
