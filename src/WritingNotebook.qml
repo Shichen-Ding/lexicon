@@ -87,18 +87,11 @@ Column {
             text: qsTr("Structured Writing")
             font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
         }
-
-        TabButton {
-            ClickCursor {}
-            width: implicitWidth
-            text: qsTr("Activity Calendar")
-            font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
-        }
     }
 
     Label {
         width: parent.width
-        visible: notebookPage.currentIndex !== 2 && notebook.status.length > 0
+        visible: notebook.status.length > 0
         text: notebook.status
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
@@ -173,11 +166,6 @@ Column {
                 notebook.refinementApplied = true
             }
         }
-    }
-
-    ActivityCalendar {
-        width: parent.width
-        visible: notebookPage.currentIndex === 2
     }
 
     StructuredExercise {

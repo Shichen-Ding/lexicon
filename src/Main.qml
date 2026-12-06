@@ -403,7 +403,8 @@ ApplicationWindow {
                     model: [
                         { page: "dictionary", label: qsTr("Dictionary") },
                         { page: "wordbook", label: qsTr("Wordbook") },
-                        { page: "notepad", label: qsTr("Notepad") }
+                        { page: "notepad", label: qsTr("Notepad") },
+                        { page: "calendar", label: qsTr("Activity Calendar") }
                     ]
 
                     Column {
@@ -798,6 +799,7 @@ ApplicationWindow {
                     width: scroll.availableWidth
                     height: win.usesPanelScrolling ? scroll.availableHeight
                         : (win.currentPage === "notepad" ? writingNotebook.height
+                           : win.currentPage === "calendar" ? activityCalendar.height
                            : win.currentPage === "wordmap" ? wordMap.height
                            : win.sentenceMode ? analysisResults.height : contentColumn.height)
                           + (win.shortWindow ? 24 : 64)
@@ -840,6 +842,14 @@ ApplicationWindow {
                             const flick = scroll.contentItem
                             flick.contentY = Math.min(writingNotebook.y + position, Math.max(0, page.height - flick.height))
                         }
+                    }
+
+                    ActivityCalendar {
+                        id: activityCalendar
+                        width: Math.min(760, page.width - 2 * win.pageMargin)
+                        x: (page.width - width) / 2
+                        y: 8
+                        visible: win.currentPage === "calendar"
                     }
 
                     Column {

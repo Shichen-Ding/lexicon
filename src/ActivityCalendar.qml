@@ -84,6 +84,12 @@ Column {
         onTriggered: calendar.today = new Date()
     }
 
+    PageHeading {
+        width: parent.width
+        page: "calendar"
+        title: qsTr("Activity Calendar")
+    }
+
     Label {
         width: parent.width
         text: qsTr("%1 word records or updates in the last 53 weeks").arg(calendar.total)
