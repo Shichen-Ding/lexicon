@@ -33,7 +33,7 @@ int main(int argc, char *argv[])
     QGuiApplication app(argc, argv);
     app.setApplicationName("lexicon");
     app.setApplicationDisplayName("Lexicon");
-    app.setApplicationVersion("0.1.8");
+    app.setApplicationVersion("0.1.9");
 
     // Matches the window to lexicon.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon.
@@ -55,7 +55,11 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty("translator", &translator);
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.rootContext()->setContextProperty("backend", &backend);
+#if defined(Q_OS_ANDROID) || defined(LEXICON_MOBILE)
+    engine.load(QUrl("qrc:/Mobile.qml"));
+#else
     engine.load(QUrl("qrc:/Main.qml"));
+#endif
     if (engine.rootObjects().isEmpty())
         return 1;
 

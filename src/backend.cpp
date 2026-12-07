@@ -40,7 +40,7 @@
 namespace {
 QString defaultStateDirectory()
 {
-#ifdef Q_OS_WIN
+#if defined(Q_OS_WIN) || defined(Q_OS_ANDROID)
     return QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
 #else
     return QDir::homePath() + "/.local/state/lexicon";
@@ -1968,9 +1968,9 @@ bool Backend::validNotebook(const QVariantList &entries)
 
 bool Backend::importNotebook(const QUrl &source)
 {
-    const QString path = source.toLocalFile();
+    const QString path = source.scheme() == "content" ? source.toString() : source.toLocalFile();
     QVariantList incoming;
-    if (path.isEmpty() || !QFileInfo(path).isFile() || !readNotebook(path, incoming))
+    if (path.isEmpty() || !readNotebook(path, incoming))
         return false;
 
     if (!validNotebook(incoming))

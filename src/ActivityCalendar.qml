@@ -12,6 +12,7 @@ Column {
     readonly property int monthHeight: 20
     readonly property int weekdayWidth: 34
     property date today: new Date()
+    property string selectedDay: ""
     readonly property string todayKey: dayKey(today)
     readonly property var counts: visible ? countDays(backend.notebook) : ({})
     readonly property var days: visible ? buildDays(todayKey, counts) : []
@@ -153,6 +154,10 @@ Column {
                     }
 
                     HoverHandler { id: dayHover }
+                    TapHandler {
+                        onTapped: calendar.selectedDay = qsTr("%1 · %2 words")
+                            .arg(parent.modelData.label).arg(parent.modelData.count)
+                    }
                     HoverTip {
                         visible: dayHover.hovered && !graph.moving
                         text: qsTr("%1 · %2 words").arg(parent.modelData.label).arg(parent.modelData.count)
@@ -160,6 +165,13 @@ Column {
                 }
             }
         }
+    }
+
+    Label {
+        width: parent.width
+        text: calendar.selectedDay
+        visible: text.length > 0
+        wrapMode: Text.Wrap
     }
 
     Row {
