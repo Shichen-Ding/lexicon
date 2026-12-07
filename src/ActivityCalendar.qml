@@ -60,9 +60,9 @@ Column {
     function level(count) {
         if (count === 0) return 0
         if (count < 10) return 1
-        if (count < 30) return 2
-        if (count < 50) return 3
-        if (count < 100) return 4
+        if (count < 50) return 2
+        if (count < 100) return 3
+        if (count <= 200) return 4
         return 5
     }
 
@@ -168,7 +168,7 @@ Column {
         Label { text: qsTr("Less"); font.pixelSize: 11 }
 
         Repeater {
-            model: ["0", "1–9", "10–29", "30–49", "50–99", "100+"]
+            model: ["0", "1–9", "10–49", "50–99", "100–200", "201+"]
 
             Rectangle {
                 required property int index

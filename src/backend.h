@@ -266,8 +266,10 @@ private:
                    const QJsonObject &input = {}, bool login = false);
     void findGitHubRepository(const QString &owner);
     void useGitHubRepository(const QString &owner, const QJsonObject &repo);
-    void syncGitHubNotebook(const QString &endpoint, const QJsonArray &remote, const QString &sha);
-    void syncGitHubHistory(const QString &endpoint);
+    void downloadGitHubNotebook(const QString &endpoint, const QString &historyError);
+    void syncGitHubNotebook(const QString &endpoint, const QJsonArray &remote, const QString &sha,
+                            const QString &historyError);
+    void syncGitHubHistory(const QString &endpoint, std::function<void(const QString &)> done);
     void finishGitHubSync(const QString &status);
 
     QString m_stateDirectory;

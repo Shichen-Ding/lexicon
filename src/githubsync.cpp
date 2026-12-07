@@ -580,8 +580,6 @@ void Backend::startGitHubSync(bool allowLogin)
 {
     if (githubSyncBusy() || (!allowLogin && !githubSyncEnabled()))
         return;
-    if (!m_syncConflict.isEmpty() && !allowLogin && !m_syncResolutions.contains(m_syncConflict))
-        return;
     if (!QDir().mkpath(m_stateDirectory)) {
         finishGitHubSync(tr("Could not open the notebook folder."));
         return;
@@ -768,12 +766,19 @@ void Backend::useGitHubRepository(const QString &owner, const QJsonObject &repo)
         return;
     }
 
-    const QString endpoint = "repos/" + fullName + "/contents/notebook.json";
+    const QString contents = "repos/" + fullName + "/contents/";
+    syncGitHubHistory(contents + "recent-lookups.json", [this, contents](const QString &error) {
+        downloadGitHubNotebook(contents + "notebook.json", error);
+    });
+}
+
+void Backend::downloadGitHubNotebook(const QString &endpoint, const QString &historyError)
+{
     runGitHub({"api", "--hostname", "github.com", endpoint},
-              [this, endpoint](bool ok, int status, const QJsonObject &file) {
+              [this, endpoint, historyError](bool ok, int status, const QJsonObject &file) {
         if (!ok) {
             if (status == 404 && !m_syncState.value("hasRemote").toBool())
-                syncGitHubNotebook(endpoint, {}, {});
+                syncGitHubNotebook(endpoint, {}, {}, historyError);
             else
                 finishGitHubSync(tr("Could not download the GitHub notebook."));
             return;
@@ -789,11 +794,12 @@ void Backend::useGitHubRepository(const QString &owner, const QJsonObject &repo)
             finishGitHubSync(tr("The GitHub notebook is invalid or too large to sync."));
             return;
         }
-        syncGitHubNotebook(endpoint, document.array(), sha);
+        syncGitHubNotebook(endpoint, document.array(), sha, historyError);
     });
 }
 
-void Backend::syncGitHubNotebook(const QString &endpoint, const QJsonArray &remote, const QString &sha)
+void Backend::syncGitHubNotebook(const QString &endpoint, const QJsonArray &remote, const QString &sha,
+                                 const QString &historyError)
 {
     const auto previous = indexNotebook(m_syncState.value("base").toArray());
     const auto cloud = indexNotebook(remote);
@@ -865,10 +871,9 @@ void Backend::syncGitHubNotebook(const QString &endpoint, const QJsonArray &remo
         finishGitHubSync(tr("Could not save GitHub sync settings."));
         return;
     }
-    const QString historyEndpoint = endpoint.chopped(QStringLiteral("notebook.json").size())
-        + QStringLiteral("recent-lookups.json");
+    const auto synced = historyError.isEmpty() ? tr("Notebook synced with GitHub.") : historyError;
     if (!sha.isEmpty() && indexNotebook(merged) == cloud) {
-        syncGitHubHistory(historyEndpoint);
+        finishGitHubSync(synced);
         return;
     }
     const auto data = QJsonDocument(merged).toJson();
@@ -880,7 +885,7 @@ void Backend::syncGitHubNotebook(const QString &endpoint, const QJsonArray &remo
     if (!sha.isEmpty())
         input["sha"] = sha;
     runGitHub({"api", "--hostname", "github.com", "--method", "PUT", endpoint, "--input", "-"},
-              [this, merged, historyEndpoint](bool ok, int status, const QJsonObject &) {
+              [this, merged, synced](bool ok, int status, const QJsonObject &) {
         if (!ok) {
             finishGitHubSync(status == 409 || status == 422
                 ? tr("GitHub rejected the update. Sync will check again.")
@@ -891,18 +896,18 @@ void Backend::syncGitHubNotebook(const QString &endpoint, const QJsonArray &remo
         state["base"] = merged;
         state["hasRemote"] = true;
         if (saveGitHubState(state))
-            syncGitHubHistory(historyEndpoint);
+            finishGitHubSync(synced);
         else
             finishGitHubSync(tr("Uploaded, but could not save local sync settings."));
     }, input);
 }
 
-void Backend::syncGitHubHistory(const QString &endpoint)
+void Backend::syncGitHubHistory(const QString &endpoint, std::function<void(const QString &)> done)
 {
     runGitHub({"api", "--hostname", "github.com", endpoint},
-              [this, endpoint](bool ok, int status, const QJsonObject &file) {
+              [this, endpoint, done = std::move(done)](bool ok, int status, const QJsonObject &file) {
         if (!ok && status != 404) {
-            finishGitHubSync(tr("Could not download recent lookups. Sync will retry."));
+            done(tr("Could not download recent lookups. Sync will retry."));
             return;
         }
 
@@ -916,7 +921,7 @@ void Backend::syncGitHubHistory(const QString &endpoint)
             remote = document.object();
             if (sha.isEmpty() || file.value("encoding").toString() != "base64" || !decoded
                 || !remote.value("lookups").isObject() || remote.value("cleared").toInteger(-1) < 0) {
-                finishGitHubSync(tr("The recent lookups file on GitHub is invalid."));
+                done(tr("The recent lookups file on GitHub is invalid."));
                 return;
             }
             mergeHistory(remote);
@@ -924,7 +929,7 @@ void Backend::syncGitHubHistory(const QString &endpoint)
 
         const bool emptyHistory = m_history.isEmpty() && m_historyState.value("cleared").toInteger() == 0;
         if ((ok && remote == m_historyState) || (!ok && emptyHistory)) {
-            finishGitHubSync(tr("Notebook synced with GitHub."));
+            done({});
             return;
         }
 
@@ -933,9 +938,8 @@ void Backend::syncGitHubHistory(const QString &endpoint)
         if (!sha.isEmpty())
             input["sha"] = sha;
         runGitHub({"api", "--hostname", "github.com", "--method", "PUT", endpoint, "--input", "-"},
-                  [this](bool uploaded, int, const QJsonObject &) {
-            finishGitHubSync(uploaded ? tr("Notebook synced with GitHub.")
-                                      : tr("Could not upload recent lookups. Sync will retry."));
+                  [this, done](bool uploaded, int, const QJsonObject &) {
+            done(uploaded ? QString{} : tr("Could not upload recent lookups. Sync will retry."));
         }, input);
     });
 }

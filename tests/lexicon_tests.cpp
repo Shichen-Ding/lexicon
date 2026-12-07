@@ -524,12 +524,28 @@ esac
         QVERIFY(first.saveSentence("birch", "noun", "A tree", "Local birch."));
         QVERIFY(second.deleteNotebookWord("willow"));
         QVERIFY(second.deleteNotebookWord("birch"));
+        first.clearHistory();
         first.syncWithGitHub();
         QTRY_COMPARE(first.githubSyncStatus(), synced);
 
         second.syncWithGitHub();
         QTRY_COMPARE(second.githubSyncConflict(), QString("birch"));
         QVERIFY(second.notebook().isEmpty());
+        QVERIFY(second.history().isEmpty());
+
+        second.search("of the hour");
+        QTRY_VERIFY(!second.githubSyncBusy());
+        // A lookup schedules an automatic sync even while a notebook conflict is open.
+        QTRY_VERIFY_WITH_TIMEOUT([&] {
+            QFile remoteHistory(cloud.filePath("recent-lookups.json"));
+            if (!remoteHistory.open(QIODevice::ReadOnly))
+                return false;
+            const auto payload = QJsonDocument::fromJson(remoteHistory.readAll()).object();
+            const auto data = QByteArray::fromBase64(payload.value("content").toString().toLatin1());
+            return QJsonDocument::fromJson(data).object().value("lookups").toObject().contains("of the hour");
+        }(), 5000);
+        QTRY_VERIFY(!second.githubSyncBusy());
+        QCOMPARE(second.githubSyncConflict(), QString("birch"));
         second.resolveGitHubConflict(false);
         QTRY_COMPARE(second.githubSyncConflict(), QString("willow"));
         second.resolveGitHubConflict(true);
