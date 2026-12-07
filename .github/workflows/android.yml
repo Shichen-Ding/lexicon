@@ -38,6 +38,17 @@ jobs:
       - name: Build universal APK
         run: |
           set -eu
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/lexicon-maven-central.gradle" <<'GRADLE'
+          gradle.beforeProject { project ->
+              [project.buildscript.repositories, project.repositories].each { repositories ->
+                  repositories.withType(MavenArtifactRepository).configureEach { repository ->
+                      if (repository.url?.host == "repo.maven.apache.org")
+                          repository.url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+                  }
+              }
+          }
+          GRADLE
           qt="$RUNNER_TEMP/Qt/6.12.1"
           "$qt/android_arm64_v8a/bin/qt-cmake" -S . -B build/android -GNinja \
             -DCMAKE_BUILD_TYPE=Release \
