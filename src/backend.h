@@ -53,6 +53,7 @@ class Backend : public QObject {
     Q_PROPERTY(bool updatePending READ updatePending NOTIFY updateCheckChanged)
     Q_PROPERTY(bool canInstallUpdate READ canInstallUpdate NOTIFY updateCheckChanged)
     Q_PROPERTY(bool automaticUpdates READ automaticUpdates WRITE setAutomaticUpdates NOTIFY automaticUpdatesChanged)
+    Q_PROPERTY(bool preferUpdateMirror READ preferUpdateMirror WRITE setPreferUpdateMirror NOTIFY preferUpdateMirrorChanged)
     Q_PROPERTY(QString whatsNew READ whatsNew CONSTANT)
     Q_PROPERTY(QString updateStatus READ updateStatus NOTIFY updateCheckChanged)
     Q_PROPERTY(double updateProgress READ updateProgress NOTIFY updateCheckChanged)
@@ -105,6 +106,8 @@ public:
     bool canInstallUpdate() const { return !m_updateAsset.isEmpty(); }
     Q_INVOKABLE void installUpdate(bool background = false, bool useMirror = false);
     bool automaticUpdates() const { return m_automaticUpdates; }
+    bool preferUpdateMirror() const;
+    void setPreferUpdateMirror(bool enabled);
     void setAutomaticUpdates(bool enabled);
     QString whatsNew() const { return m_whatsNew; }
     Q_INVOKABLE void dismissWhatsNew();
@@ -217,6 +220,7 @@ signals:
     void githubSyncChanged();
     void updateCheckChanged();
     void automaticUpdatesChanged();
+    void preferUpdateMirrorChanged();
     void updateAvailable(const QString &version, const QString &releaseUrl);
     void wordFrequencyChanged(const QString &word);
 

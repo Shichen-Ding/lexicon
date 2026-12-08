@@ -641,6 +641,18 @@ Column {
                         }
 
                         Label {
+                            text: qsTr("Update download source")
+                        }
+
+                        ComboBox {
+                            Layout.fillWidth: true
+                            Accessible.name: qsTr("Update download source")
+                            model: [qsTr("GitHub"), qsTr("GH-Proxy mirror")]
+                            currentIndex: backend.preferUpdateMirror ? 1 : 0
+                            onActivated: (index) => backend.preferUpdateMirror = index === 1
+                        }
+
+                        Label {
                             Layout.fillWidth: true
                             visible: Qt.platform.os === "linux" && backgroundUpdates.checked
                             text: qsTr("System-managed installations still need authorization.")

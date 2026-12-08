@@ -114,6 +114,22 @@ void Backend::setAutomaticUpdates(bool enabled)
         checkForUpdates(false);
 }
 
+bool Backend::preferUpdateMirror() const
+{
+    const QSettings settings(m_stateDirectory + "/updates.ini", QSettings::IniFormat);
+    return settings.value("preferMirror", false).toBool();
+}
+
+void Backend::setPreferUpdateMirror(bool enabled)
+{
+    QSettings settings(m_stateDirectory + "/updates.ini", QSettings::IniFormat);
+    if (settings.value("preferMirror", false).toBool() == enabled)
+        return;
+    settings.setValue("preferMirror", enabled);
+    settings.sync();
+    emit preferUpdateMirrorChanged();
+}
+
 void Backend::loadWhatsNew()
 {
     QFile file(m_stateDirectory + "/update-notes.json");
@@ -207,7 +223,7 @@ void Backend::checkForUpdates(bool manual)
                 && QFileInfo(QCoreApplication::applicationDirPath()).isWritable();
 #endif
             if (!manual && automaticUpdates() && canInstallInBackground) {
-                installUpdate(true);
+                installUpdate(true, preferUpdateMirror());
                 return;
             }
             m_updateStatus = tr("Lexicon %1 is available.").arg(available.toString());

@@ -294,6 +294,18 @@ private slots:
                  (QStringList{"2020-01-02", QDate::currentDate().toString(Qt::ISODate)}));
     }
 
+    void updateDownloadSourceDefaultsToGitHubAndPersists()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        QVERIFY(!backend.preferUpdateMirror());
+        backend.setPreferUpdateMirror(true);
+        Backend reopened(dir.path());
+        QVERIFY(reopened.preferUpdateMirror());
+        reopened.setPreferUpdateMirror(false);
+        QVERIFY(!backend.preferUpdateMirror());
+    }
+
     void backendReadsHistory()
     {
         QTemporaryDir dir;

@@ -122,7 +122,7 @@ ApplicationWindow {
         title: qsTr("Lexicon update available")
         property string version: ""
         property string releaseUrl: ""
-        onOpened: useUpdateMirror.checked = false
+        onOpened: useUpdateMirror.checked = backend.preferUpdateMirror
 
         ColumnLayout {
             width: parent.width
