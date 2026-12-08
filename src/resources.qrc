@@ -1,5 +1,6 @@
 <RCC>
     <qresource prefix="/">
+        <file alias="icons/lexicon.svg">../pkgbuild/lexicon.svg</file>
         <file alias="Main.qml">Main.qml</file>
         <file>Mobile.qml</file>
         <file>HoverTip.qml</file>

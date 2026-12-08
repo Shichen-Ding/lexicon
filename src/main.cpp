@@ -38,7 +38,11 @@ int main(int argc, char *argv[])
     // Matches the window to lexicon.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon.
     app.setDesktopFileName("lexicon");
+#ifdef Q_OS_WIN
+    app.setWindowIcon(QIcon(":/icons/lexicon.svg"));
+#else
     app.setWindowIcon(QIcon::fromTheme("lexicon"));
+#endif
 
     QQuickStyle::setStyle("Material");
 

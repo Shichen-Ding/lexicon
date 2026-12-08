@@ -21,6 +21,7 @@ SOURCES += \
 RESOURCES += src/resources.qrc
 
 win32 {
+    RC_ICONS = $$PWD/src/icons/lexicon.ico
     LIBS += -ladvapi32
     msvc: QMAKE_CXXFLAGS += /utf-8
 }
