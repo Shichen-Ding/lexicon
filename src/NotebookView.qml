@@ -1234,29 +1234,29 @@ Column {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                height: recordedContent.implicitHeight + 8
-                radius: 4
+                height: recordedContent.implicitHeight + 14
+                radius: 5
                 color: "#17171b"
                 border.color: "#2a2a33"
 
                 RowLayout {
                     id: recordedContent
                     anchors.fill: parent
-                    anchors.leftMargin: 8
-                    anchors.rightMargin: 8
-                    spacing: 6
+                    anchors.leftMargin: 11
+                    anchors.rightMargin: 11
+                    spacing: 8
 
                     Image {
-                        source: "qrc:/icons/sheet.svg"
-                        Layout.preferredWidth: 13
-                        Layout.preferredHeight: 13
+                        source: "qrc:/icons/wordbook.svg"
+                        Layout.preferredWidth: 16
+                        Layout.preferredHeight: 16
                         fillMode: Image.PreserveAspectFit
                     }
 
                     Label {
                         Layout.fillWidth: true
                         text: qsTr("Total recorded: %L1").arg(notebook.savedEntries.length)
-                        color: "#b8b8c4"
+                        color: "#ffffff"
                         font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
                         wrapMode: Text.Wrap
                     }
