@@ -592,6 +592,7 @@ Column {
                     SlidingSelection {
                         id: settingsSelection
                         objectName: "settingsSelection"
+                        readonly property color navigationAccent: theme.accent
                         selectedItem: settingsDialog.section < settingsSections.count
                             ? settingsSections.itemAt(settingsDialog.section) : null
                         color: settingsDialog.Material.listHighlightColor
@@ -615,6 +616,7 @@ Column {
 
                             ItemDelegate {
                                 id: settingsItem
+                                readonly property color idleTextColor: "#e9e9ec"
                                 ClickCursor {}
                                 required property int index
                                 required property var modelData
@@ -622,8 +624,9 @@ Column {
                                 text: modelData.label
                                 icon.source: modelData.icon ? "qrc:/icons/" + modelData.icon + ".svg" : ""
                                 icon.color: settingsSelection.foreground(settingsItem,
-                                    theme.tintedGray("#b8b8c4", theme.accent), theme.accent)
-                                Material.foreground: settingsSelection.foreground(settingsItem, "#e9e9ec", theme.accent)
+                                    theme.tintedGray("#b8b8c4", theme.accent), settingsSelection.navigationAccent)
+                                Material.foreground: settingsSelection.foreground(settingsItem, settingsItem.idleTextColor,
+                                    settingsSelection.navigationAccent)
                                 icon.width: 17
                                 icon.height: 17
                                 spacing: 8
