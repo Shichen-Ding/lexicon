@@ -83,6 +83,8 @@ Column {
 
     readonly property var savedEntries: Array.from(backend.notebook)
     readonly property var savedWords: savedEntries.map(entry => entry.word).sort()
+    readonly property var sentenceCounts: new Map(savedEntries.map(entry => [entry.word,
+        (entry.senses || []).reduce((total, sense) => total + (sense.sentences || []).length, 0)]))
     property int wordFormsRevision: 0
     property int wordFormsFailures: 0
 
@@ -1084,6 +1086,7 @@ Column {
             model: notebook.listRows
             ScrollBar.vertical: ScrollBar {}
 
+            footerPositioning: ListView.OverlayFooter
             footer: Label {
                 width: ListView.view.width
                 topPadding: 6
@@ -1094,6 +1097,7 @@ Column {
                 color: "#9898a2"
                 font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
                 wrapMode: Text.Wrap
+                background: Rectangle { color: "#17171b" }
             }
 
             delegate: Column {
@@ -1177,6 +1181,10 @@ Column {
                     width: parent.width
                     height: Math.max(listRow.ListView.view.resultHeight, implicitHeight)
                     text: listRow.modelData.word
+                    readonly property bool hasFiveSentences: notebook.sentenceCounts.get(listRow.modelData.word) >= 5
+                    readonly property color headwordColor: hasFiveSentences
+                        ? (highlighted ? "#f7d77b" : "#c7a14e")
+                        : (highlighted ? "#ffffff" : "#b8b8c4")
                     contentItem: Item {
                         implicitHeight: listContent.implicitHeight
 
@@ -1190,7 +1198,7 @@ Column {
                                 id: listHeadword
                                 width: parent.width
                                 text: listRow.modelData.word
-                                color: wordItem.highlighted ? "#ffffff" : "#b8b8c4"
+                                color: wordItem.headwordColor
                                 font.pixelSize: Typography.scaled(notebook.listWordSize, backend.fontSizePercent, Window.window)
                                 font.weight: wordItem.highlighted ? Font.Medium : Font.Normal
                                 textFormat: Text.PlainText
@@ -1218,7 +1226,7 @@ Column {
                         width: 3
                         height: Math.max(28, listHeadword.height + 6)
                         radius: 1
-                        color: "#ffffff"
+                        color: wordItem.headwordColor
                         visible: wordItem.highlighted
                     }
                     highlighted: notebook.entry !== null && notebook.entry.word === listRow.modelData.word

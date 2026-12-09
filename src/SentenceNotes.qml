@@ -161,7 +161,7 @@ Column {
 
     Text {
         visible: !notes.addBesideDefinition && notes.sentences.length > 0
-        text: qsTr("My sentences")
+        text: qsTr("%1 (%L2)").arg(qsTr("My sentences")).arg(notes.sentences.length)
         color: "#c5b8e0"
         font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
         font.weight: Font.Medium
