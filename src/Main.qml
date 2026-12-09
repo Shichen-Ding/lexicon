@@ -38,6 +38,7 @@ ApplicationWindow {
     property bool sentenceMode: false
     property bool analyzingSentence: false
     property string submittedSentence: ""
+    property string requestedSentence: ""
     property var sentenceTerms: []
     property bool hasSentenceAnalysis: false
     property var sentenceLookup: null
@@ -295,8 +296,8 @@ ApplicationWindow {
     function analyzeSentence(regenerate) {
         if (analyzingSentence || !sentenceInput.text.trim())
             return
-        submittedSentence = sentenceInput.text
-        if (!regenerate && backend.restoreSentenceAnalysis(submittedSentence)) {
+        requestedSentence = sentenceInput.text
+        if (!regenerate && backend.restoreSentenceAnalysis(requestedSentence)) {
             scroll.contentItem.contentY = 0
             return
         }
@@ -304,10 +305,9 @@ ApplicationWindow {
         if (!provider.modelReady())
             return
         analyzingSentence = true
-        Qt.callLater(win.showSentenceStart)
         sentenceError = ""
         scroll.contentItem.contentY = 0
-        backend.analyzeSentence(submittedSentence, provider.provider.endpoint,
+        backend.analyzeSentence(requestedSentence, provider.provider.endpoint,
                                 provider.provider.model, provider.apiKey, regenerate)
     }
 
@@ -315,9 +315,8 @@ ApplicationWindow {
         target: backend
         function onSentenceAnalyzed(items, error) {
             win.analyzingSentence = false
-            if (sentenceInput.text !== win.submittedSentence)
-                return
             if (!error) {
+                win.submittedSentence = win.requestedSentence
                 win.sentenceTerms = items
                 win.hasSentenceAnalysis = true
             }
@@ -332,10 +331,10 @@ ApplicationWindow {
             return
         definitionSourceChoice = ""
         sentenceLookup = contextMeaning
-            ? { term: word, meaning: contextMeaning, sentence: submittedSentence } : null
+            ? { term: word, meaning: contextMeaning, sentence: submittedSentence, draft: sentenceInput.text } : null
         currentPage = "dictionary"
         sentenceMode = false
-        search.setText(contextMeaning ? sentenceInput.text : word)
+        search.setText(contextMeaning ? submittedSentence : word)
         backend.search(word, source || "", contextMeaning || "", contextMeaning ? submittedSentence : "")
     }
 
@@ -597,17 +596,6 @@ ApplicationWindow {
                                 radius: Math.min(12, theme.radius)
                                 border.color: sentenceInput.activeFocus ? win.accentColor : win.lineColor
 
-                                Image {
-                                    id: sentenceWand
-                                    anchors.left: parent.left
-                                    anchors.leftMargin: 16
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: 19
-                                    height: 19
-                                    opacity: 0.65
-                                    source: "qrc:/icons/wand.svg"
-                                }
-
                                 Label {
                                     anchors.left: parent.left
                                     anchors.leftMargin: sentenceInput.leftPadding
@@ -622,6 +610,7 @@ ApplicationWindow {
 
                             TextArea {
                                 id: sentenceInput
+                                objectName: "aiSentenceInput"
                                 FontMetrics {
                                     id: sentenceFontMetrics
                                     font: search.field.font
@@ -632,11 +621,10 @@ ApplicationWindow {
                                 topInset: 0
                                 topPadding: Math.max(0, (search.implicitHeight - sentenceFontMetrics.height) / 2)
                                 bottomPadding: topPadding
-                                leftPadding: sentenceWand.x + sentenceWand.width + 12
+                                leftPadding: copySentenceInput.x + copySentenceInput.width + 9
                                 rightPadding: clearSentenceInput.visible ? clearSentenceInput.width + 10 : 16
                                 font: search.field.font
                                 wrapMode: TextEdit.Wrap
-                                readOnly: win.analyzingSentence
 
                                 Keys.onPressed: (event) => {
                                     const modified = event.modifiers & (Qt.ShiftModifier | Qt.ControlModifier
@@ -646,13 +634,33 @@ ApplicationWindow {
                                         win.analyzeSentence(false)
                                     }
                                 }
-
-                                onTextChanged: {
-                                    win.sentenceTerms = []
-                                    win.hasSentenceAnalysis = false
-                                    win.sentenceError = ""
-                                }
                             }
+                        }
+
+                        ToolButton {
+                            id: copySentenceInput
+                            objectName: "copyAiSentenceButton"
+                            parent: sentenceField
+                            anchors.left: parent.left
+                            anchors.leftMargin: 6
+                            anchors.verticalCenter: parent.verticalCenter
+                            z: 1
+                            width: 32
+                            height: 32
+                            visible: sentenceField.visible
+                            enabled: sentenceInput.length > 0
+                            focusPolicy: Qt.TabFocus
+                            display: AbstractButton.IconOnly
+                            icon.source: "qrc:/icons/copy.svg"
+                            icon.width: 16
+                            icon.height: 16
+                            Accessible.name: qsTr("Copy sentence")
+                            ClickCursor {}
+                            HoverTip {
+                                text: parent.Accessible.name
+                                visible: parent.hovered
+                            }
+                            onClicked: backend.copySentence(sentenceInput.text)
                         }
 
                         ToolButton {
@@ -721,7 +729,8 @@ ApplicationWindow {
                             ClickCursor {}
                             text: qsTr("Regenerate")
                             visible: win.hasSentenceAnalysis
-                            enabled: !notebook.modelSettings.busy
+                            enabled: !win.analyzingSentence && !notebook.modelSettings.busy
+                                && sentenceInput.text === win.submittedSentence
                             flat: true
                             onClicked: win.analyzeSentence(true)
                         }
@@ -732,10 +741,9 @@ ApplicationWindow {
                         showingAiDefinition: !!win.sentenceFallback
                         showAiBack: !!win.sentenceLookup && win.sentenceTerms.length > 0
                         onAiBackRequested: {
-                            const edited = search.field.text !== win.submittedSentence
+                            if (search.field.text === win.sentenceLookup.sentence)
+                                search.setText(win.sentenceLookup.draft)
                             win.setSentenceMode(true)
-                            if (edited)
-                                win.analyzeSentence(false)
                         }
                         aiDefinitionAvailable: win.aiDefinitionAvailable
                         showAiRegenerate: win.hasSentenceContext
@@ -881,6 +889,7 @@ ApplicationWindow {
                                 required property var modelData
                                 width: analysisResults.width
                                 Accessible.name: modelData.term
+                                enabled: !win.analyzingSentence
                                 ClickCursor {}
                                 onClicked: win.lookup(modelData.term, "", modelData.meaning)
 
