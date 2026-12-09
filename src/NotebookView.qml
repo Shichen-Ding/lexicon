@@ -559,6 +559,10 @@ Column {
         modal: true
         standardButtons: Dialog.Close
 
+        readonly property bool motionEnabled: backend.animationsEnabled
+            && (Application.styleHints.accessibility?.motionPreference ?? 0) !== (Qt.MotionPreference?.ReducedMotion ?? 1)
+        readonly property color navigationAccent: theme.accent
+
         property int section: 0
         readonly property var sections: [
             { label: qsTr("Sync"), title: qsTr("GitHub sync"), icon: "cloud" },
@@ -569,9 +573,14 @@ Column {
             { label: qsTr("Updates"), icon: "update" },
             { label: qsTr("Dictionaries"), icon: "dictionary" }
         ]
+        onOpened: {
+            settingsSections.itemAt(section)?.forceActiveFocus(Qt.OtherFocusReason)
+            Qt.callLater(settingsReveal.showItem)
+        }
         onSectionChanged: {
             settingsPageHint.stop()
             settingsPage.contentItem.contentY = 0
+            Qt.callLater(settingsReveal.showItem)
         }
 
         contentItem: RowLayout {
@@ -585,67 +594,73 @@ Column {
                 contentWidth: availableWidth
                 ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
 
-                Item {
+                Column {
+                    id: settingsItems
                     width: settingsNavigation.availableWidth
-                    height: settingsItems.height
 
-                    SlidingSelection {
-                        id: settingsSelection
-                        objectName: "settingsSelection"
-                        readonly property color navigationAccent: theme.accent
-                        selectedItem: settingsDialog.section < settingsSections.count
-                            ? settingsSections.itemAt(settingsDialog.section) : null
-                        color: settingsDialog.Material.listHighlightColor
+                    Repeater {
+                        id: settingsSections
+                        model: settingsDialog.sections
 
-                        Rectangle {
-                            anchors.fill: parent
-                            anchors.margins: 2
-                            radius: Math.min(6, theme.radius)
-                            color: "transparent"
-                            border.color: theme.accent
-                        }
-                    }
+                        ItemDelegate {
+                            id: settingsItem
+                            readonly property bool selected: index === settingsDialog.section
+                            ClickCursor {}
+                            required property int index
+                            required property var modelData
+                            width: parent.width
+                            text: modelData.label
+                            icon.source: modelData.icon ? "qrc:/icons/" + modelData.icon + ".svg" : ""
+                            icon.color: selected ? settingsDialog.navigationAccent : theme.tintedGray("#b8b8c4", theme.accent)
+                            Material.foreground: selected ? settingsDialog.navigationAccent : "#e9e9ec"
 
-                    Column {
-                        id: settingsItems
-                        width: parent.width
+                            Behavior on icon.color {
+                                enabled: settingsDialog.motionEnabled
+                                ColorAnimation { duration: 165; easing.type: Easing.OutCubic }
+                            }
 
-                        Repeater {
-                            id: settingsSections
-                            model: settingsDialog.sections
+                            Behavior on Material.foreground {
+                                enabled: settingsDialog.motionEnabled
+                                ColorAnimation { duration: 165; easing.type: Easing.OutCubic }
+                            }
+                            icon.width: 17
+                            icon.height: 17
+                            spacing: 8
+                            leftPadding: modelData.icon ? padding : padding + icon.width + spacing
+                            Accessible.selected: selected
+                            onClicked: {
+                                settingsDialog.section = index
+                                forceActiveFocus()
+                            }
 
-                            ItemDelegate {
-                                id: settingsItem
-                                readonly property color idleTextColor: "#e9e9ec"
-                                ClickCursor {}
-                                required property int index
-                                required property var modelData
-                                width: parent.width
-                                text: modelData.label
-                                icon.source: modelData.icon ? "qrc:/icons/" + modelData.icon + ".svg" : ""
-                                icon.color: settingsSelection.foreground(settingsItem,
-                                    theme.tintedGray("#b8b8c4", theme.accent), settingsSelection.navigationAccent)
-                                Material.foreground: settingsSelection.foreground(settingsItem, settingsItem.idleTextColor,
-                                    settingsSelection.navigationAccent)
-                                icon.width: 17
-                                icon.height: 17
-                                spacing: 8
-                                leftPadding: modelData.icon ? padding : padding + icon.width + spacing
-                                Accessible.selected: index === settingsDialog.section
-                                onClicked: settingsDialog.section = index
-                                Keys.onReturnPressed: clicked()
-                                Keys.onUpPressed: step(-1)
-                                Keys.onDownPressed: step(1)
+                            background: NavigationBackground {
+                                id: settingsFill
+                                implicitHeight: settingsItem.Material.delegateHeight
+                                radius: Math.min(6, theme.radius)
+                                motionEnabled: settingsDialog.motionEnabled
+                                pressed: settingsItem.down
+                                hoverActive: settingsItem.hovered || settingsItem.visualFocus
+                                ink: settingsItem.Material.rippleColor
+                                selected: settingsItem.selected
+                                selectionInk: settingsDialog.Material.listHighlightColor
 
-                                function step(offset) {
-                                    const next = settingsSections.itemAt(index + offset)
-                                    if (next) {
-                                        next.clicked()
-                                        next.forceActiveFocus(Qt.TabFocusReason)
-                                        settingsReveal.item = next
-                                        settingsReveal.showItem()
-                                    }
+                                Rectangle {
+                                    anchors.fill: parent
+                                    anchors.margins: 2
+                                    radius: Math.min(6, theme.radius)
+                                    color: "transparent"
+                                    border.color: settingsDialog.navigationAccent
+                                    opacity: settingsFill.selectionOpacity
                                 }
+                            }
+                            Keys.onReturnPressed: clicked()
+                            Keys.onUpPressed: step(-1)
+                            Keys.onDownPressed: step(1)
+
+                            function step(offset) {
+                                const next = settingsSections.itemAt(index + offset)
+                                if (next)
+                                    next.clicked()
                             }
                         }
                     }
@@ -654,6 +669,8 @@ Column {
                 ListReveal {
                     id: settingsReveal
                     view: settingsNavigation.contentItem
+                    item: settingsDialog.section < settingsSections.count
+                        ? settingsSections.itemAt(settingsDialog.section) : null
                 }
             }
 

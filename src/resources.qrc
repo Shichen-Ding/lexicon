@@ -14,6 +14,7 @@
         <file>WordCard.qml</file>
         <file>WordTransition.qml</file>
         <file>SlidingSelection.qml</file>
+        <file>NavigationBackground.qml</file>
         <file>ListReveal.qml</file>
         <file>NavigableList.qml</file>
         <file>Dropdown.qml</file>
