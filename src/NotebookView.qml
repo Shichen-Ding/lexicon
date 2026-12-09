@@ -1354,7 +1354,7 @@ Column {
                     anchors.rightMargin: recordedStatus.horizontalPadding
                     anchors.topMargin: recordedStatus.verticalPadding
                     anchors.bottomMargin: recordedStatus.verticalPadding
-                    spacing: 7
+                    spacing: 5
 
                     Repeater {
                         model: [
@@ -1411,7 +1411,7 @@ Column {
                                     Layout.alignment: Qt.AlignVCenter
                                     text: modelData.label
                                     color: recordedRow.foreground
-                                    font.pixelSize: Typography.scaled(13.2, backend.fontSizePercent, Window.window)
+                                    font.pixelSize: Typography.scaled(14.52, backend.fontSizePercent, Window.window)
                                     wrapMode: Text.Wrap
                                 }
 
@@ -1419,7 +1419,7 @@ Column {
                                     text: qsTr("%L1").arg(modelData.count)
                                     font.family: lexiconCountDigitFamily
                                     color: recordedRow.foreground
-                                    font.pixelSize: Typography.scaled(13.2, backend.fontSizePercent, Window.window)
+                                    font.pixelSize: Typography.scaled(14.52, backend.fontSizePercent, Window.window)
                                     Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
                                     horizontalAlignment: Text.AlignRight
                                 }
