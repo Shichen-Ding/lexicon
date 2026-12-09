@@ -204,6 +204,9 @@ Column {
         if (order.currentIndex === 2)
             entries.sort((a, b) => a.word.toLocaleLowerCase().localeCompare(b.word.toLocaleLowerCase()))
 
+        if (order.currentIndex === 4)
+            entries.sort((a, b) => sentenceCounts.get(b.word) - sentenceCounts.get(a.word))
+
         if (sortByRarity) {
             frequencyRevision
             const tierCounts = []
@@ -437,7 +440,7 @@ Column {
                 leftPadding: mirrored ? indicatorInset + indicator.width + indicatorGap : leadingPadding
                 rightPadding: mirrored ? leadingPadding : indicatorInset + indicator.width + indicatorGap
                 font.pixelSize: searchRow.controlFontSize
-                model: [qsTr("Recently"), qsTr("Date"), qsTr("A-Z"), qsTr("Rarity")]
+                model: [qsTr("Recently"), qsTr("Date"), qsTr("A-Z"), qsTr("Rarity"), qsTr("Sentence count")]
                 Accessible.name: qsTr("Sort words")
 
                 readonly property real widestLabel: Math.max(...model.map(label => sortFont.advanceWidth(label)))
@@ -988,7 +991,6 @@ Column {
                     text: backend.githubLoginCode
                     readOnly: true
                     selectByMouse: true
-                    font.family: "monospace"
                     font.bold: true
                     Accessible.name: qsTr("GitHub device activation code")
                 }

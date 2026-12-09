@@ -2283,7 +2283,7 @@ void Backend::setAccentOverride(const QString &color)
 
 void Backend::setWordbookSortOrder(int order)
 {
-    if (order < 0 || order > 3 || order == m_wordbookSortOrder)
+    if (order < 0 || order > 4 || order == m_wordbookSortOrder)
         return;
 
     m_wordbookSortOrder = order;
@@ -2300,7 +2300,7 @@ void Backend::loadState()
 
     m_automaticUpdates = root.value("automaticUpdates").toBool();
     const int sortOrder = root.value("wordbookSortOrder").toInt();
-    if (sortOrder >= 0 && sortOrder <= 3)
+    if (sortOrder >= 0 && sortOrder <= 4)
         m_wordbookSortOrder = sortOrder;
 
     const int fontSize = root.value("fontSizePercent").toInt(100);

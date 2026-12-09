@@ -1,6 +1,8 @@
 // lexicon — a small English dictionary that looks up one word at a time.
 
 #include <QGuiApplication>
+#include <QFont>
+#include <QFontDatabase>
 #include <QIcon>
 #include <QMouseEvent>
 #include <QQmlApplicationEngine>
@@ -42,6 +44,16 @@ int main(int argc, char *argv[])
     app.setWindowIcon(QIcon(":/icons/lexicon.svg"));
 #else
     app.setWindowIcon(QIcon::fromTheme("lexicon"));
+#endif
+
+#ifndef Q_OS_ANDROID
+    const int digits = QFontDatabase::addApplicationFont(":/fonts/LexiconPixelDigits.ttf");
+    const auto digitFamilies = QFontDatabase::applicationFontFamilies(digits);
+    if (!digitFamilies.isEmpty()) {
+        QFont font = app.font();
+        font.setFamilies(digitFamilies + font.families());
+        app.setFont(font);
+    }
 #endif
 
     QQuickStyle::setStyle("Material");

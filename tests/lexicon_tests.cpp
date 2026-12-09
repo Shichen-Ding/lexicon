@@ -214,12 +214,12 @@ private slots:
         QTemporaryDir dir;
         Backend backend(dir.path());
         QCOMPARE(backend.wordbookSortOrder(), 0);
-        backend.setWordbookSortOrder(3);
+        backend.setWordbookSortOrder(4);
         backend.setWordbookSortOrder(-1);
-        QCOMPARE(backend.wordbookSortOrder(), 3);
+        QCOMPARE(backend.wordbookSortOrder(), 4);
 
         Backend reopened(dir.path());
-        QCOMPARE(reopened.wordbookSortOrder(), 3);
+        QCOMPARE(reopened.wordbookSortOrder(), 4);
         reopened.setWordbookSortOrder(1);
         QCOMPARE(Backend(dir.path()).wordbookSortOrder(), 1);
     }
