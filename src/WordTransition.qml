@@ -5,6 +5,7 @@ ParallelAnimation {
     required property Item surface
     required property string word
     readonly property bool enabled: backend.animationsEnabled && surface.visible
+        && (Application.styleHints.accessibility?.motionPreference ?? 0) !== (Qt.MotionPreference?.ReducedMotion ?? 1)
     property string previousWord: ""
 
     onWordChanged: {

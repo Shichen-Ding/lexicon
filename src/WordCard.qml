@@ -50,12 +50,6 @@ Rectangle {
 
         Column {
             id: entryContent
-            transformOrigin: Item.TopLeft
-
-            WordTransition {
-                surface: entryContent
-                word: cardScroll.displayedWord
-            }
             readonly property int contentInset: 6
             width: Math.max(0, cardScroll.availableWidth - 2 * contentInset)
             x: contentInset

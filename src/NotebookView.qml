@@ -42,11 +42,7 @@ Column {
         if (!matchingEntries.some(entry => entry.word === word))
             notebookSearch.clear()
         selectedWord = word
-        Qt.callLater(() => {
-            const index = notebook.listRows.findIndex(row => row.word === word)
-            if (index >= 0)
-                wordList.positionViewAtIndex(index, ListView.Contain)
-        })
+        Qt.callLater(wordList.reveal.showItem)
     }
 
     function stepWord(delta) {
@@ -597,37 +593,72 @@ Column {
                 contentWidth: availableWidth
                 ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
 
-                Column {
+                Item {
                     width: settingsNavigation.availableWidth
+                    height: settingsItems.height
 
-                    Repeater {
-                        model: settingsDialog.sections
+                    SlidingSelection {
+                        id: settingsSelection
+                        objectName: "settingsSelection"
+                        selectedItem: settingsDialog.section < settingsSections.count
+                            ? settingsSections.itemAt(settingsDialog.section) : null
+                        color: settingsDialog.Material.listHighlightColor
 
-                        ItemDelegate {
-                            ClickCursor {}
-                            required property int index
-                            required property var modelData
-                            width: parent.width
-                            text: modelData.label
-                            icon.source: modelData.icon ? "qrc:/icons/" + modelData.icon + ".svg" : ""
-                            icon.color: highlighted ? theme.accent : theme.tintedGray("#b8b8c4", theme.accent)
-                            icon.width: 17
-                            icon.height: 17
-                            spacing: 8
-                            leftPadding: modelData.icon ? padding : padding + icon.width + spacing
-                            highlighted: index === settingsDialog.section
-                            onClicked: settingsDialog.section = index
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.margins: 2
+                            radius: Math.min(6, theme.radius)
+                            color: "transparent"
+                            border.color: theme.accent
+                        }
+                    }
 
-                            Rectangle {
-                                anchors.fill: parent
-                                anchors.margins: 2
-                                visible: parent.highlighted
-                                radius: Math.min(6, theme.radius)
-                                color: "transparent"
-                                border.color: theme.accent
+                    Column {
+                        id: settingsItems
+                        width: parent.width
+
+                        Repeater {
+                            id: settingsSections
+                            model: settingsDialog.sections
+
+                            ItemDelegate {
+                                id: settingsItem
+                                ClickCursor {}
+                                required property int index
+                                required property var modelData
+                                width: parent.width
+                                text: modelData.label
+                                icon.source: modelData.icon ? "qrc:/icons/" + modelData.icon + ".svg" : ""
+                                icon.color: settingsSelection.foreground(settingsItem,
+                                    theme.tintedGray("#b8b8c4", theme.accent), theme.accent)
+                                Material.foreground: settingsSelection.foreground(settingsItem, "#e9e9ec", theme.accent)
+                                icon.width: 17
+                                icon.height: 17
+                                spacing: 8
+                                leftPadding: modelData.icon ? padding : padding + icon.width + spacing
+                                Accessible.selected: index === settingsDialog.section
+                                onClicked: settingsDialog.section = index
+                                Keys.onReturnPressed: clicked()
+                                Keys.onUpPressed: step(-1)
+                                Keys.onDownPressed: step(1)
+
+                                function step(offset) {
+                                    const next = settingsSections.itemAt(index + offset)
+                                    if (next) {
+                                        next.clicked()
+                                        next.forceActiveFocus(Qt.TabFocusReason)
+                                        settingsReveal.item = next
+                                        settingsReveal.showItem()
+                                    }
+                                }
                             }
                         }
                     }
+                }
+
+                ListReveal {
+                    id: settingsReveal
+                    view: settingsNavigation.contentItem
                 }
             }
 
@@ -1118,7 +1149,7 @@ Column {
                     + recordedStatus.height + 4)
             Layout.alignment: Qt.AlignTop
 
-            ListView {
+            NavigableList {
                 id: wordList
                 anchors.top: parent.top
                 anchors.left: parent.left
@@ -1129,8 +1160,8 @@ Column {
                 boundsBehavior: Flickable.StopAtBounds
                 model: notebook.visible && height > 0 ? notebook.listRows : []
                 currentIndex: notebook.entry ? notebook.listRows.findIndex(row => row.word === notebook.entry.word) : -1
-                keyNavigationEnabled: false
-                highlightFollowsCurrentItem: false
+                onCurrentItemChanged: Qt.callLater(wordList.reveal.showItem)
+
                 highlight: Rectangle {
                     objectName: "wordSelectionLine"
                     readonly property Item row: wordList.currentItem
@@ -1144,11 +1175,10 @@ Column {
                     color: row?.selectionColor ?? "transparent"
 
                     Behavior on y {
-                        enabled: backend.animationsEnabled && wordList.highlightItem?.visible
+                        enabled: wordList.reveal.motionEnabled && wordList.highlightItem?.visible
                         NumberAnimation { duration: 190; easing.type: Easing.OutCubic }
                     }
                 }
-                ScrollBar.vertical: ScrollBar {}
 
                 delegate: Column {
                     id: listRow

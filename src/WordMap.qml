@@ -173,22 +173,40 @@ Column {
             ? (map.initialWord ? qsTr("Change starting word") : qsTr("Find a starting word"))
             : qsTr("Find words to add by word or definition")
         Accessible.name: placeholderText
+        onTextChanged: suggestions.currentIndex = -1
+        Keys.onDownPressed: suggestions.step(1)
+        Keys.onUpPressed: suggestions.step(-1)
+        Keys.onReturnPressed: (event) => {
+            event.accepted = !!suggestions.currentItem
+            if (event.accepted)
+                suggestions.currentItem.clicked()
+        }
     }
 
-    ListView {
+    NavigableList {
         id: suggestions
         width: parent.width
         height: visible ? Math.min(count, 5) * 58 : 0
         visible: search.visible && count > 0
         clip: true
         model: map.candidates
-        ScrollBar.vertical: ScrollBar {}
+        currentIndex: -1
+
+        function step(offset) {
+            const next = currentIndex < 0 ? (offset > 0 ? 0 : count - 1) : currentIndex + offset
+            if (next >= 0 && next < count) {
+                currentIndex = next
+                Qt.callLater(suggestions.reveal.showItem)
+            }
+        }
+
 
         delegate: ItemDelegate {
             id: suggestion
             required property var modelData
             width: ListView.view.width
             height: 58
+            highlighted: ListView.isCurrentItem
             Accessible.name: modelData.word
             ClickCursor {}
 

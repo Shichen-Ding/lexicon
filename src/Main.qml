@@ -393,7 +393,8 @@ ApplicationWindow {
                 }
                 enabled: !notebook.settingsOpen && !linkedWordDrawer.visible
                     && (modelData.action !== "retry" || backend.status === "error")
-                    && (!modelData.wordNavigation || (win.currentPage === "wordbook" && !win.typing && notebook.wordNavigationAvailable))
+                    && (!modelData.wordNavigation || (win.currentPage === "wordbook" && !win.typing
+                        && notebook.wordNavigationAvailable && win.activeFocusItem?.parent !== railItems))
                 onActivated: modelData.run()
             }
         }
@@ -428,49 +429,89 @@ ApplicationWindow {
                 color: win.lineColor
             }
 
-            Column {
+            Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: parent.top
                 anchors.topMargin: win.headerMargin + (win.mastheadHeight - win.navigationButtonSize) / 2
-                spacing: 4
+                width: railItems.width
+                height: railItems.height
 
-                Repeater {
-                    model: [
-                        { page: "dictionary", label: qsTr("Dictionary") },
-                        { page: "wordbook", label: qsTr("Wordbook") },
-                        { page: "wordmap", label: qsTr("Wordmap") },
-                        { page: "notepad", label: qsTr("Notepad") },
-                        { page: "calendar", label: qsTr("Activity Calendar") }
-                    ]
+                Column {
+                    id: railItems
+                    spacing: 4
 
-                    Button {
-                        required property var modelData
-                        readonly property bool selected: win.currentPage === modelData.page
-
-                        ClickCursor {}
-                        width: win.navigationButtonSize
-                        height: win.navigationButtonSize
-                        padding: 6
-                        text: modelData.label
-                        display: AbstractButton.IconOnly
-                        hoverEnabled: true
-                        flat: true
-                        icon.source: "qrc:/icons/" + modelData.page + (selected ? "-filled.svg" : ".svg")
-                        icon.color: selected ? win.accentColor : theme.tintedGray("#b8b8c4", theme.accent)
-                        icon.width: win.navigationIconSize
-                        icon.height: win.navigationIconSize
-                        Accessible.name: modelData.label
-
-                        HoverTip {
-                            text: parent.text
-                            visible: parent.hovered || parent.visualFocus
+                    function step(index, offset) {
+                        const button = railPages.itemAt(index + offset)
+                        if (button) {
+                            win.currentPage = button.modelData.page
+                            button.forceActiveFocus(Qt.TabFocusReason)
                         }
-                        onClicked: {
-                            if (modelData.page === "dictionary")
-                                win.focusSearch()
-                            else
-                                win.currentPage = modelData.page
+                    }
+
+                    Repeater {
+                        id: railPages
+                        model: [
+                            { page: "dictionary", label: qsTr("Dictionary") },
+                            { page: "wordbook", label: qsTr("Wordbook") },
+                            { page: "wordmap", label: qsTr("Wordmap") },
+                            { page: "notepad", label: qsTr("Notepad") },
+                            { page: "calendar", label: qsTr("Activity Calendar") }
+                        ]
+
+                        Button {
+                            id: railButton
+                            required property var modelData
+                            required property int index
+                            readonly property bool selected: win.currentPage === modelData.page
+                            readonly property color idleColor: theme.tintedGray("#b8b8c4", theme.accent)
+
+                            ClickCursor {}
+                            width: win.navigationButtonSize
+                            height: win.navigationButtonSize
+                            padding: 6
+                            text: modelData.label
+                            display: AbstractButton.IconOnly
+                            hoverEnabled: true
+                            flat: true
+                            icon.source: "qrc:/icons/" + modelData.page
+                                + (railSelection.coverage(railButton) > 0.5 ? "-filled.svg" : ".svg")
+                            icon.color: railSelection.foreground(railButton, idleColor, win.accentColor)
+                            icon.width: win.navigationIconSize
+                            icon.height: win.navigationIconSize
+                            Accessible.name: modelData.label
+                            Accessible.selected: selected
+                            Keys.onUpPressed: railItems.step(index, -1)
+                            Keys.onDownPressed: railItems.step(index, 1)
+                            Keys.onReturnPressed: clicked()
+
+                            HoverTip {
+                                text: parent.text
+                                visible: parent.hovered || parent.visualFocus
+                            }
+                            onClicked: {
+                                if (modelData.page === "dictionary")
+                                    win.focusSearch()
+                                else
+                                    win.currentPage = modelData.page
+                            }
                         }
+                    }
+                }
+
+                SlidingSelection {
+                    id: railSelection
+                    objectName: "railSelection"
+                    color: win.Material.listHighlightColor
+                    radius: height / 2
+                    z: -1
+                    selectedItem: {
+                        const count = railPages.count
+                        for (let index = 0; index < count; ++index) {
+                            const button = railPages.itemAt(index)
+                            if (button?.modelData.page === win.currentPage)
+                                return button
+                        }
+                        return null
                     }
                 }
             }

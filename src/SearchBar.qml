@@ -144,10 +144,12 @@ Item {
                 if (shortcuts.nextSuggestion.includes(key)) {
                     if (backend.suggestions.length > 0)
                         root.highlighted = Math.min(root.highlighted + 1, backend.suggestions.length - 1)
+                    Qt.callLater(suggestionList.reveal.showItem)
                     event.accepted = true
                 } else if (shortcuts.previousSuggestion.includes(key)) {
                     if (backend.suggestions.length > 0)
                         root.highlighted = Math.max(root.highlighted - 1, 0)
+                    Qt.callLater(suggestionList.reveal.showItem)
                     event.accepted = true
                 } else if (shortcuts.search.includes(key)) {
                     const word = root.highlighted >= 0 && root.highlighted < backend.suggestions.length
@@ -219,18 +221,14 @@ Item {
         border.width: 1
         border.color: root.line
 
-        ListView {
+        NavigableList {
             id: suggestionList
             anchors.fill: parent
             anchors.margins: 4
             clip: true
             model: backend.suggestions
             currentIndex: root.highlighted
-            onCurrentIndexChanged: {
-                if (currentIndex >= 0)
-                    positionViewAtIndex(currentIndex, ListView.Contain)
-            }
-            ScrollBar.vertical: ScrollBar {}
+
 
             delegate: Rectangle {
                 width: ListView.view ? ListView.view.width : 0
@@ -257,7 +255,10 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onEntered: root.highlighted = index
+                    onEntered: if (!suggestionList.reveal.running && !suggestionList.moving)
+                        root.highlighted = index
+                    onPositionChanged: if (!suggestionList.reveal.running && !suggestionList.moving)
+                        root.highlighted = index
                     // Commit on press: the field losing focus on the press can
                     // hide the panel before a click is delivered.
                     onPressed: root.submit(modelData)
