@@ -1354,7 +1354,7 @@ Column {
                     anchors.rightMargin: recordedStatus.horizontalPadding
                     anchors.topMargin: recordedStatus.verticalPadding
                     anchors.bottomMargin: recordedStatus.verticalPadding
-                    spacing: 12
+                    spacing: 9.6
 
                     Repeater {
                         model: [
