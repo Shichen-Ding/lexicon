@@ -74,6 +74,11 @@ Column {
     property var pendingWords: []
     property string pendingWord: ""
     property string transferStatus: ""
+    property bool searchWords: true
+    property bool searchDefinitions: true
+    property bool searchSentences: true
+    readonly property bool searchAllFields: searchWords && searchDefinitions && searchSentences
+    readonly property bool searchAnyField: searchWords || searchDefinitions || searchSentences
 
     readonly property var savedEntries: Array.from(backend.notebook)
     readonly property var savedWords: savedEntries.map(entry => entry.word).sort()
@@ -125,13 +130,17 @@ Column {
         if (!searchPattern)
             return ""
         const senses = entry.senses || []
-        const definition = senses.find(sense => searchPattern.test(sense.definition))
-        if (definition)
-            return definition.definition
-        for (const sense of senses) {
-            const sentence = (sense.sentences || []).find(text => searchPattern.test(text))
-            if (sentence)
-                return sentence
+        if (searchDefinitions) {
+            const definition = senses.find(sense => searchPattern.test(sense.definition))
+            if (definition)
+                return definition.definition
+        }
+        if (searchSentences) {
+            for (const sense of senses) {
+                const sentence = (sense.sentences || []).find(text => searchPattern.test(text))
+                if (sentence)
+                    return sentence
+            }
         }
         return ""
     }
@@ -163,7 +172,7 @@ Column {
     }
 
     readonly property var matchingEntries: searchPattern
-        ? savedEntries.filter(entry => searchPattern.test(entry.word) || matchingText(entry))
+        ? savedEntries.filter(entry => (searchWords && searchPattern.test(entry.word)) || matchingText(entry))
         : savedEntries
     readonly property bool sideBySide: !compact
     readonly property int wordListGap: 18
@@ -201,7 +210,7 @@ Column {
 
     readonly property var entry: matchingEntries.find(item =>
         item.word.toLowerCase() === selectedWord.toLowerCase())
-        || matchingEntries.find(item => query && item.word.toLowerCase() === query.toLowerCase())
+        || matchingEntries.find(item => searchWords && query && item.word.toLowerCase() === query.toLowerCase())
         || (query && words.length ? matchingEntries.find(item => item.word === words[0].word)
                                   : matchingEntries[0])
         || null
@@ -261,7 +270,7 @@ Column {
         PageHeading {
             width: parent.width
             page: "wordbook"
-            title: qsTr("Wordbook - List")
+            title: qsTr("Wordbook")
         }
 
         RowLayout {
@@ -324,6 +333,56 @@ Column {
                     onClicked: {
                         notebookSearch.clear()
                         notebookSearch.forceActiveFocus()
+                    }
+                }
+            }
+
+            ToolButton {
+                id: filterSearch
+                Layout.preferredWidth: 34
+                Layout.preferredHeight: order.implicitHeight
+                display: AbstractButton.IconOnly
+                icon.source: "qrc:/icons/filter.svg"
+                icon.width: 18
+                icon.height: 18
+                icon.color: notebook.searchAllFields ? "#b8b8c4" : theme.accent
+                Accessible.name: qsTr("Filter wordbook search")
+                ClickCursor {}
+                HoverTip {
+                    text: parent.Accessible.name
+                    visible: parent.hovered && !searchFilters.visible
+                }
+                onClicked: searchFilters.visible ? searchFilters.close() : searchFilters.open()
+
+                Popup {
+                    id: searchFilters
+                    x: parent.width - width
+                    y: parent.height + 4
+                    margins: 8
+                    padding: 8
+                    focus: true
+                    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+
+                    contentItem: ColumnLayout {
+                        spacing: 2
+                        SettingsCheckBox {
+                            Layout.fillWidth: true
+                            text: qsTr("Words")
+                            checked: notebook.searchWords
+                            onToggled: notebook.searchWords = checked
+                        }
+                        SettingsCheckBox {
+                            Layout.fillWidth: true
+                            text: qsTr("Definitions")
+                            checked: notebook.searchDefinitions
+                            onToggled: notebook.searchDefinitions = checked
+                        }
+                        SettingsCheckBox {
+                            Layout.fillWidth: true
+                            text: qsTr("Saved sentences")
+                            checked: notebook.searchSentences
+                            onToggled: notebook.searchSentences = checked
+                        }
                     }
                 }
             }
@@ -975,7 +1034,8 @@ Column {
     Label {
         width: notebook.width
         visible: !!notebook.searchPattern && !notebook.matchingEntries.length && notebook.savedEntries.length > 0
-        text: qsTr("No matching words, definitions, or sentences.")
+        text: notebook.searchAnyField ? qsTr("No matching Wordbook entries.")
+            : qsTr("Choose at least one search field in the filter.")
         wrapMode: Text.Wrap
     }
 
@@ -1157,7 +1217,8 @@ Column {
             wordsBySentence: notebook.wordsBySentence
             linkTargets: notebook.linkTargets
             linkSignature: notebook.linkSignature
-            highlightText: notebook.searchPattern ? notebook.highlightedText : null
+            highlightDefinition: notebook.searchPattern && notebook.searchDefinitions ? notebook.highlightedText : null
+            highlightSentence: notebook.searchPattern && notebook.searchSentences ? notebook.highlightedText : null
             deleteColor: notebook.deleteColor
             onLookupRequested: (word) => notebook.lookupRequested(word)
             onDeleteRequested: (word) => notebook.confirmDelete(word)

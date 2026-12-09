@@ -13,7 +13,8 @@ Column {
     property var wordsBySentence: null
     property var linkTargets: null
     property string linkSignature: ""
-    property var highlightText: null
+    property var highlightDefinition: null
+    property var highlightSentence: null
     signal wordLinkActivated(string word)
 
     function escapeText(text) {
@@ -35,6 +36,7 @@ Column {
     }
 
     function linkedText(text, sharedWords, kind) {
+        const highlightText = kind === "sentence" ? highlightSentence : highlightDefinition
         const currentWord = word.toLowerCase()
         const key = kind === "sentence" ? JSON.stringify([currentWord, text])
                                         : JSON.stringify([kind, currentWord, text])

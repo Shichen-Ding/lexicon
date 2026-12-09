@@ -11,7 +11,8 @@ Rectangle {
     required property var wordsBySentence
     required property var linkTargets
     required property string linkSignature
-    property var highlightText: null
+    property var highlightDefinition: null
+    property var highlightSentence: null
     property color deleteColor: "#ff777e"
     signal lookupRequested(string word)
     signal deleteRequested(string word)
@@ -206,7 +207,8 @@ Rectangle {
                         wordsBySentence: card.wordsBySentence
                         linkTargets: card.linkTargets
                         linkSignature: card.linkSignature
-                        highlightText: card.highlightText
+                        highlightDefinition: card.highlightDefinition
+                        highlightSentence: card.highlightSentence
                         onWordLinkActivated: (word) => card.wordLinkActivated(word)
 
                         definitionActionAlwaysVisible: !!meaning.modelData.originalDefinition
