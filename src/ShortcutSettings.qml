@@ -20,8 +20,8 @@ ColumnLayout {
         model: [
             { action: "search", label: qsTr("Search") },
             { action: "focusSearch", label: qsTr("Focus the search bar") },
-            { action: "previousSuggestion", label: qsTr("Previous suggestion") },
-            { action: "nextSuggestion", label: qsTr("Next suggestion") },
+            { action: "previousSuggestion", label: qsTr("Previous suggestion or Wordbook word") },
+            { action: "nextSuggestion", label: qsTr("Next suggestion or Wordbook word") },
             { action: "leaveSearch", label: qsTr("Close suggestions or leave search") },
             { action: "dictionary1", label: qsTr("Switch to %1").arg(backend.sources[0].name) },
             { action: "dictionary2", label: qsTr("Switch to %1").arg(backend.sources[1].name) },

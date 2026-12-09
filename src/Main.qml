@@ -373,6 +373,8 @@ ApplicationWindow {
         model: [
             { action: "focusSearch", run: () => win.focusSearch() },
             { action: "retry", run: () => backend.retry() },
+            { action: "previousSuggestion", wordNavigation: true, run: () => notebook.stepWord(-1) },
+            { action: "nextSuggestion", wordNavigation: true, run: () => notebook.stepWord(1) },
             { action: "shortcuts", run: () => notebook.openSettings(2) },
             { action: "quit", run: () => Qt.quit() },
             { action: "dictionary1", run: () => win.chooseSource(0) },
@@ -389,7 +391,9 @@ ApplicationWindow {
                     const keys = backend.shortcuts[modelData.action]
                     return win.typing ? Array.from(keys).filter(key => /^(Ctrl|Alt|Meta)\+|^F\d+$/.test(key)) : keys
                 }
-                enabled: !notebook.settingsOpen && !linkedWordDrawer.visible && (modelData.action !== "retry" || backend.status === "error")
+                enabled: !notebook.settingsOpen && !linkedWordDrawer.visible
+                    && (modelData.action !== "retry" || backend.status === "error")
+                    && (!modelData.wordNavigation || (win.currentPage === "wordbook" && !win.typing && notebook.wordNavigationAvailable))
                 onActivated: modelData.run()
             }
         }
@@ -398,6 +402,8 @@ ApplicationWindow {
     onCurrentPageChanged: {
         backend.clearSuggestions()
         scroll.contentItem.contentY = 0
+        if (currentPage === "wordbook")
+            notebook.forceActiveFocus()
     }
 
     Item {

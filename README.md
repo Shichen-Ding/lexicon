@@ -43,13 +43,15 @@ You can also move notebook data manually under **Settings → Notebook data** us
 ## Shortcuts
 
 Open **Settings → Shortcuts** to change a binding or restore the defaults below.
+In the Wordbook, `↑` and `↓` step to the previous or next word on the list, and
+the definition card follows.
 
 | Key | Action |
 | --- | --- |
 | `Enter` | Search, or open the highlighted suggestion |
 | `Ctrl+L` or `/` | Focus the search bar |
 | `Ctrl+1`, `Ctrl+2`, `Ctrl+3`, `Ctrl+4` | Switch dictionary source |
-| `↑` `↓` | Move between suggestions |
+| `↑` `↓` | Move between suggestions, or between Wordbook words |
 | `Esc` | Close the suggestions, clear the search, or leave the field |
 | `R` | Retry a failed lookup |
 | `?` | Show all shortcuts |

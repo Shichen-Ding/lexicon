@@ -27,6 +27,7 @@ Column {
 
     property alias modelSettings: modelSettings
     readonly property bool settingsOpen: settingsDialog.visible
+    readonly property bool wordNavigationAvailable: !order.activeFocus && !order.popup.visible && !searchFilters.visible
 
     function releaseToolbarFocusAt(item, position) {
         if (notebookSearch.activeFocus && !notebookSearch.contains(notebookSearch.mapFromItem(item, position)))
@@ -46,6 +47,14 @@ Column {
             if (index >= 0)
                 wordList.positionViewAtIndex(index, ListView.Contain)
         })
+    }
+
+    function stepWord(delta) {
+        const rows = sortByRarity ? listRows.filter(row => !foldedRarity[row.tier]) : listRows
+        const index = rows.findIndex(row => row.word === entry?.word)
+        const next = index < 0 ? (delta > 0 ? 0 : rows.length - 1) : index + delta
+        if (next >= 0 && next < rows.length)
+            openWord(rows[next].word)
     }
 
     function openSettings(section) {
@@ -1120,6 +1129,7 @@ Column {
                 boundsBehavior: Flickable.StopAtBounds
                 model: notebook.visible && height > 0 ? notebook.listRows : []
                 currentIndex: notebook.entry ? notebook.listRows.findIndex(row => row.word === notebook.entry.word) : -1
+                keyNavigationEnabled: false
                 highlightFollowsCurrentItem: false
                 highlight: Rectangle {
                     objectName: "wordSelectionLine"
