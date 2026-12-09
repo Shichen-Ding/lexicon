@@ -10,6 +10,11 @@ ComboBox {
     readonly property bool motionEnabled: backend.animationsEnabled
         && (Application.styleHints.accessibility?.motionPreference ?? 0) !== (Qt.MotionPreference?.ReducedMotion ?? 1)
     readonly property real optionHeight: Math.max(36, optionFont.height + 12)
+    readonly property bool dark: control.Material.theme === Material.Dark
+    readonly property color optionHoverColor: Qt.tint(control.Material.dialogColor,
+        dark ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(0, 0, 0, 0.13))
+    readonly property color optionSelectedColor: Qt.tint(control.Material.dialogColor,
+        dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.06))
 
     hoverEnabled: true
     highlightOnHover: false
@@ -54,17 +59,15 @@ ComboBox {
         contentItem: Label {
             text: option.text
             font: option.font
-            color: option.selected ? theme.accent : control.Material.foreground
+            color: control.Material.foreground
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }
 
         background: Rectangle {
             radius: Math.min(5, theme.radius)
-            color: option.highlighted || option.hovered || option.selected
-                ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b,
-                          option.highlighted || option.hovered ? 0.18 : 0.10)
-                : "transparent"
+            color: option.hovered || (option.highlighted && !option.selected) ? control.optionHoverColor
+                : option.selected ? control.optionSelectedColor : "transparent"
 
             Behavior on color {
                 enabled: control.motionEnabled
@@ -77,7 +80,7 @@ ComboBox {
         id: menu
         readonly property int gap: 6
         readonly property int edge: 8
-        readonly property int framePadding: 4
+        readonly property int framePadding: 5
         readonly property real preferredHeight: control.count * control.optionHeight + 2 * framePadding
         readonly property Item viewport: Overlay.overlay
         property point trigger: Qt.point(0, 0)

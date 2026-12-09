@@ -435,23 +435,55 @@ ApplicationWindow {
                 color: win.lineColor
             }
 
+            readonly property bool motionEnabled: backend.animationsEnabled
+                && (Application.styleHints.accessibility?.motionPreference ?? 0) !== (Qt.MotionPreference?.ReducedMotion ?? 1)
+
             component RailBackground: Rectangle {
+                id: fill
                 required property bool motionEnabled
                 required property bool pressed
                 required property bool hoverActive
                 required property color ink
-                property real selectedCoverage: 0
+                property color selectionInk: "transparent"
                 property bool selected: false
-                property real interactionOpacity: selected ? 0
-                    : pressed ? 1 : hoverActive ? 0.75 : 0
+                property real selectionOpacity: selected ? 1 : 0
+                property real interactionOpacity: pressed ? 1 : hoverActive ? 0.75 : 0
 
                 radius: height / 2
-                color: ink
-                opacity: interactionOpacity * (1 - selectedCoverage)
+                transformOrigin: Item.Center
+                color: Qt.tint(
+                    Qt.rgba(selectionInk.r, selectionInk.g, selectionInk.b, selectionInk.a * selectionOpacity),
+                    Qt.rgba(ink.r, ink.g, ink.b, ink.a * interactionOpacity))
+
+                onSelectedChanged: if (selected && motionEnabled) {
+                    if (selectionOpacity === 0)
+                        scale = 0.94
+                    grow.start()
+                }
+
+                onMotionEnabledChanged: if (!motionEnabled) {
+                    grow.stop()
+                    scale = 1
+                    selectionFade.complete()
+                    hoverFade.complete()
+                }
+
+                Behavior on selectionOpacity {
+                    enabled: fill.motionEnabled
+                    NumberAnimation { id: selectionFade; duration: 165; easing.type: Easing.OutCubic }
+                }
 
                 Behavior on interactionOpacity {
-                    enabled: motionEnabled
-                    NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
+                    enabled: fill.motionEnabled
+                    NumberAnimation { id: hoverFade; duration: 120; easing.type: Easing.OutCubic }
+                }
+
+                NumberAnimation on scale {
+                    id: grow
+                    running: false
+                    to: 1
+                    duration: 165
+                    easing.type: Easing.OutCubic
                 }
             }
 
@@ -500,16 +532,19 @@ ApplicationWindow {
                             hoverEnabled: true
                             flat: true
                             background: RailBackground {
-                                motionEnabled: railSelection.motionEnabled
+                                motionEnabled: navigationRail.motionEnabled
                                 pressed: railButton.down
                                 hoverActive: railButton.hovered || railButton.visualFocus
                                 ink: railButton.Material.rippleColor
                                 selected: railButton.selected
-                                selectedCoverage: railSelection.coverage(railButton)
+                                selectionInk: win.Material.listHighlightColor
                             }
-                            icon.source: "qrc:/icons/" + modelData.page
-                                + (railSelection.coverage(railButton) > 0.5 ? "-filled.svg" : ".svg")
-                            icon.color: railSelection.foreground(railButton, idleColor, win.accentColor)
+                            icon.source: "qrc:/icons/" + modelData.page + ".svg"
+                            icon.color: selected ? win.accentColor : idleColor
+                            Behavior on icon.color {
+                                enabled: navigationRail.motionEnabled
+                                ColorAnimation { duration: 165; easing.type: Easing.OutCubic }
+                            }
                             icon.width: win.navigationIconSize
                             icon.height: win.navigationIconSize
                             Accessible.name: modelData.label
@@ -538,32 +573,6 @@ ApplicationWindow {
                     }
                 }
 
-                SlidingSelection {
-                    id: railSelection
-                    objectName: "railSelection"
-                    readonly property Rectangle shape: selectedItem?.background ?? null
-                    readonly property color idleColor: win.Material.listHighlightColor
-                    boundsFor: (item) => Qt.rect(item.x + item.background.x, item.y + item.background.y,
-                                                 item.background.width, item.background.height)
-                    radius: shape && shape.height > 0 ? height * shape.radius / shape.height : 0
-                    color: selectedItem?.down || selectedItem?.hovered || selectedItem?.visualFocus
-                        ? Qt.tint(idleColor, win.Material.rippleColor) : idleColor
-                    z: -1
-
-                    Behavior on color {
-                        enabled: railSelection.motionEnabled
-                        ColorAnimation { duration: 120; easing.type: Easing.OutCubic }
-                    }
-                    selectedItem: {
-                        const count = railPages.count
-                        for (let index = 0; index < count; ++index) {
-                            const button = railPages.itemAt(index)
-                            if (button?.modelData.page === win.currentPage)
-                                return button
-                        }
-                        return null
-                    }
-                }
             }
 
             ToolButton {
@@ -571,7 +580,7 @@ ApplicationWindow {
                 ClickCursor {}
                 objectName: "settingsButton"
                 background: RailBackground {
-                    motionEnabled: railSelection.motionEnabled
+                    motionEnabled: navigationRail.motionEnabled
                     pressed: railSettings.down
                     hoverActive: railSettings.hovered || railSettings.visualFocus
                     ink: railSettings.Material.rippleColor
