@@ -85,6 +85,9 @@ Column {
     readonly property var savedWords: savedEntries.map(entry => entry.word).sort()
     readonly property var sentenceCounts: new Map(savedEntries.map(entry => [entry.word,
         (entry.senses || []).reduce((total, sense) => total + (sense.sentences || []).length, 0)]))
+    readonly property int goldThreshold: 5
+    readonly property int goldCount: Array.from(sentenceCounts.values())
+        .filter(count => count >= goldThreshold).length
     property int wordFormsRevision: 0
     property int wordFormsFailures: 0
 
@@ -1074,7 +1077,9 @@ Column {
             Layout.fillHeight: notebook.sideBySide
             Layout.fillWidth: notebook.compact
             Layout.preferredWidth: notebook.wordListWidth
-            Layout.preferredHeight: Math.min(notebook.compact ? wordPanels.height * 0.38 : wordPanels.height,
+            Layout.preferredHeight: Math.min(notebook.compact
+                ? Math.max(0, wordPanels.height - recordedStatus.height) * 0.38 + recordedStatus.height
+                : wordPanels.height,
                 Math.max(wordList.contentHeight, notebook.visibleWordCount * wordList.resultHeight
                     + notebook.raritySectionCount * notebook.rarityHeadingHeight
                     + Math.max(0, notebook.raritySectionCount - 1) * notebook.raritySectionGap)
@@ -1086,12 +1091,11 @@ Column {
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.bottom: recordedStatus.top
-                anchors.bottomMargin: 4
+                height: Math.max(0, parent.height - recordedStatus.height - 4)
                 readonly property int resultHeight: notebook.searchPattern ? 96 : 48
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                model: notebook.listRows
+                model: notebook.visible && height > 0 ? notebook.listRows : []
                 ScrollBar.vertical: ScrollBar {}
 
                 delegate: Column {
@@ -1175,8 +1179,9 @@ Column {
                         width: parent.width
                         height: Math.max(listRow.ListView.view.resultHeight, implicitHeight)
                         text: listRow.modelData.word
-                        readonly property bool hasFiveSentences: notebook.sentenceCounts.get(listRow.modelData.word) >= 5
-                        readonly property color headwordColor: hasFiveSentences
+                        readonly property bool isGold: notebook.sentenceCounts.get(listRow.modelData.word)
+                            >= notebook.goldThreshold
+                        readonly property color headwordColor: isGold
                             ? (highlighted ? "#f7d77b" : "#c7a14e")
                             : (highlighted ? "#ffffff" : "#b8b8c4")
                         contentItem: Item {
@@ -1239,26 +1244,39 @@ Column {
                 color: "#17171b"
                 border.color: "#2a2a33"
 
-                RowLayout {
+                ColumnLayout {
                     id: recordedContent
                     anchors.fill: parent
                     anchors.leftMargin: 11
                     anchors.rightMargin: 11
-                    spacing: 8
+                    spacing: 5
 
-                    Image {
-                        source: "qrc:/icons/wordbook.svg"
-                        Layout.preferredWidth: 16
-                        Layout.preferredHeight: 16
-                        fillMode: Image.PreserveAspectFit
-                    }
+                    Repeater {
+                        model: [
+                            { icon: "wordbook", label: qsTr("Total recorded: %L1").arg(notebook.savedEntries.length), color: "#ffffff" },
+                            { icon: "trophy", label: qsTr("Gold: %L1").arg(notebook.goldCount), color: "#f7d77b" }
+                        ]
 
-                    Label {
-                        Layout.fillWidth: true
-                        text: qsTr("Total recorded: %L1").arg(notebook.savedEntries.length)
-                        color: "#ffffff"
-                        font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
-                        wrapMode: Text.Wrap
+                        RowLayout {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            Image {
+                                source: "qrc:/icons/" + modelData.icon + ".svg"
+                                Layout.preferredWidth: 16
+                                Layout.preferredHeight: 16
+                                fillMode: Image.PreserveAspectFit
+                            }
+
+                            Label {
+                                Layout.fillWidth: true
+                                text: modelData.label
+                                color: modelData.color
+                                font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
+                                wrapMode: Text.Wrap
+                            }
+                        }
                     }
                 }
             }
