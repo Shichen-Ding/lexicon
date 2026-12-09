@@ -605,6 +605,7 @@ Column {
                         ItemDelegate {
                             id: settingsItem
                             readonly property bool selected: index === settingsDialog.section
+                            property color labelColor: selected ? settingsDialog.navigationAccent : "#e9e9ec"
                             ClickCursor {}
                             required property int index
                             required property var modelData
@@ -612,14 +613,14 @@ Column {
                             text: modelData.label
                             icon.source: modelData.icon ? "qrc:/icons/" + modelData.icon + ".svg" : ""
                             icon.color: selected ? settingsDialog.navigationAccent : theme.tintedGray("#b8b8c4", theme.accent)
-                            Material.foreground: selected ? settingsDialog.navigationAccent : "#e9e9ec"
+                            Material.foreground: settingsItem.labelColor
 
                             Behavior on icon.color {
                                 enabled: settingsDialog.motionEnabled
                                 ColorAnimation { duration: 165; easing.type: Easing.OutCubic }
                             }
 
-                            Behavior on Material.foreground {
+                            Behavior on labelColor {
                                 enabled: settingsDialog.motionEnabled
                                 ColorAnimation { duration: 165; easing.type: Easing.OutCubic }
                             }
@@ -1410,7 +1411,7 @@ Column {
                                     Layout.alignment: Qt.AlignVCenter
                                     text: modelData.label
                                     color: recordedRow.foreground
-                                    font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
+                                    font.pixelSize: Typography.scaled(13.2, backend.fontSizePercent, Window.window)
                                     wrapMode: Text.Wrap
                                 }
 
@@ -1418,7 +1419,7 @@ Column {
                                     text: qsTr("%L1").arg(modelData.count)
                                     font.family: lexiconCountDigitFamily
                                     color: recordedRow.foreground
-                                    font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
+                                    font.pixelSize: Typography.scaled(13.2, backend.fontSizePercent, Window.window)
                                     Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
                                     horizontalAlignment: Text.AlignRight
                                 }
