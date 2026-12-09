@@ -20,7 +20,7 @@ qt_add_executable(Lexicon MANUAL_FINALIZATION
     src/resources.qrc
 )
 target_link_libraries(Lexicon PRIVATE Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::Svg)
-target_compile_definitions(Lexicon PRIVATE LEXICON_MOBILE)
+target_compile_definitions(Lexicon PRIVATE LEXICON_MOBILE LEXICON_VERSION="${PROJECT_VERSION}")
 
 if(ANDROID)
     include(FetchContent)

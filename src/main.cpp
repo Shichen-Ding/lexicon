@@ -14,6 +14,10 @@
 #include "theme.h"
 #include "translator.h"
 
+#ifndef LEXICON_VERSION
+#define LEXICON_VERSION "0.1.11"
+#endif
+
 namespace {
 class WindowInputObserver final : public QObject {
 protected:
@@ -38,7 +42,7 @@ int main(int argc, char *argv[])
     QGuiApplication app(argc, argv);
     app.setApplicationName("lexicon");
     app.setApplicationDisplayName("Lexicon");
-    app.setApplicationVersion("0.1.10");
+    app.setApplicationVersion(LEXICON_VERSION);
 
     // Matches the window to lexicon.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon.
