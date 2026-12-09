@@ -4,22 +4,25 @@ import QtQuick.Controls
 Rectangle {
     id: indicator
     required property Item selectedItem
+    property var boundsFor: (item) => Qt.rect(item.x, item.y, item.width, item.height)
+    readonly property rect selectedBounds: selectedItem ? boundsFor(selectedItem) : Qt.rect(0, 0, 0, 0)
     property bool ready: false
     readonly property bool motionEnabled: backend.animationsEnabled
         && (Application.styleHints.accessibility?.motionPreference ?? 0) !== (Qt.MotionPreference?.ReducedMotion ?? 1)
 
     visible: !!selectedItem
-    x: selectedItem ? selectedItem.x : 0
-    y: selectedItem ? selectedItem.y : 0
-    width: selectedItem ? selectedItem.width : 0
-    height: selectedItem ? selectedItem.height : 0
+    x: selectedBounds.x
+    y: selectedBounds.y
+    width: selectedBounds.width
+    height: selectedBounds.height
 
     function coverage(item) {
         if (!motionEnabled)
             return item === selectedItem ? 1 : 0
-        const overlapWidth = Math.max(0, Math.min(x + width, item.x + item.width) - Math.max(x, item.x))
-        const overlapHeight = Math.max(0, Math.min(y + height, item.y + item.height) - Math.max(y, item.y))
-        const itemArea = Math.max(1, item.width * item.height)
+        const bounds = boundsFor(item)
+        const overlapWidth = Math.max(0, Math.min(x + width, bounds.x + bounds.width) - Math.max(x, bounds.x))
+        const overlapHeight = Math.max(0, Math.min(y + height, bounds.y + bounds.height) - Math.max(y, bounds.y))
+        const itemArea = Math.max(1, bounds.width * bounds.height)
         return Math.min(1, overlapWidth * overlapHeight / itemArea)
     }
 

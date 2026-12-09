@@ -1175,7 +1175,7 @@ Column {
                     color: row?.selectionColor ?? "transparent"
 
                     Behavior on y {
-                        enabled: wordList.reveal.motionEnabled && wordList.highlightItem?.visible
+                        enabled: wordList.reveal.motionEnabled && !!wordList.highlightItem?.visible
                         NumberAnimation { duration: 190; easing.type: Easing.OutCubic }
                     }
                 }

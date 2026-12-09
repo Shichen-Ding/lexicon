@@ -429,6 +429,26 @@ ApplicationWindow {
                 color: win.lineColor
             }
 
+            component RailBackground: Rectangle {
+                required property bool motionEnabled
+                required property bool pressed
+                required property bool hoverActive
+                required property color ink
+                property real selectedCoverage: 0
+                property bool selected: false
+                property real interactionOpacity: selected ? 0
+                    : pressed ? 1 : hoverActive ? 0.75 : 0
+
+                radius: height / 2
+                color: ink
+                opacity: interactionOpacity * (1 - selectedCoverage)
+
+                Behavior on interactionOpacity {
+                    enabled: motionEnabled
+                    NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
+                }
+            }
+
             Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: parent.top
@@ -473,6 +493,14 @@ ApplicationWindow {
                             display: AbstractButton.IconOnly
                             hoverEnabled: true
                             flat: true
+                            background: RailBackground {
+                                motionEnabled: railSelection.motionEnabled
+                                pressed: railButton.down
+                                hoverActive: railButton.hovered || railButton.visualFocus
+                                ink: railButton.Material.rippleColor
+                                selected: railButton.selected
+                                selectedCoverage: railSelection.coverage(railButton)
+                            }
                             icon.source: "qrc:/icons/" + modelData.page
                                 + (railSelection.coverage(railButton) > 0.5 ? "-filled.svg" : ".svg")
                             icon.color: railSelection.foreground(railButton, idleColor, win.accentColor)
@@ -501,9 +529,19 @@ ApplicationWindow {
                 SlidingSelection {
                     id: railSelection
                     objectName: "railSelection"
-                    color: win.Material.listHighlightColor
-                    radius: height / 2
+                    readonly property Rectangle shape: selectedItem?.background ?? null
+                    readonly property color idleColor: win.Material.listHighlightColor
+                    boundsFor: (item) => Qt.rect(item.x + item.background.x, item.y + item.background.y,
+                                                 item.background.width, item.background.height)
+                    radius: shape && shape.height > 0 ? height * shape.radius / shape.height : 0
+                    color: selectedItem?.down || selectedItem?.hovered || selectedItem?.visualFocus
+                        ? Qt.tint(idleColor, win.Material.rippleColor) : idleColor
                     z: -1
+
+                    Behavior on color {
+                        enabled: railSelection.motionEnabled
+                        ColorAnimation { duration: 120; easing.type: Easing.OutCubic }
+                    }
                     selectedItem: {
                         const count = railPages.count
                         for (let index = 0; index < count; ++index) {
@@ -517,8 +555,15 @@ ApplicationWindow {
             }
 
             ToolButton {
+                id: railSettings
                 ClickCursor {}
                 objectName: "settingsButton"
+                background: RailBackground {
+                    motionEnabled: railSelection.motionEnabled
+                    pressed: railSettings.down
+                    hoverActive: railSettings.hovered || railSettings.visualFocus
+                    ink: railSettings.Material.rippleColor
+                }
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 8
