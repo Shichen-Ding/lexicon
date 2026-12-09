@@ -1319,7 +1319,9 @@ Column {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                height: recordedContent.implicitHeight + 14
+                readonly property int horizontalPadding: 16
+                readonly property int verticalPadding: 12
+                height: recordedContent.implicitHeight + 2 * verticalPadding
                 radius: 5
                 color: "#17171b"
                 border.color: "#2a2a33"
@@ -1327,9 +1329,11 @@ Column {
                 ColumnLayout {
                     id: recordedContent
                     anchors.fill: parent
-                    anchors.leftMargin: 11
-                    anchors.rightMargin: 11
-                    spacing: 3
+                    anchors.leftMargin: recordedStatus.horizontalPadding
+                    anchors.rightMargin: recordedStatus.horizontalPadding
+                    anchors.topMargin: recordedStatus.verticalPadding
+                    anchors.bottomMargin: recordedStatus.verticalPadding
+                    spacing: 12
 
                     Repeater {
                         model: [
@@ -1366,10 +1370,11 @@ Column {
                             }
 
                             contentItem: RowLayout {
-                                spacing: 8
+                                spacing: 10
 
                                 Image {
                                     source: "qrc:/icons/" + modelData.icon + ".svg"
+                                    Layout.alignment: Qt.AlignVCenter
                                     Layout.preferredWidth: 16
                                     Layout.preferredHeight: 16
                                     fillMode: Image.PreserveAspectFit
@@ -1382,6 +1387,7 @@ Column {
 
                                 Label {
                                     Layout.fillWidth: true
+                                    Layout.alignment: Qt.AlignVCenter
                                     text: modelData.label
                                     color: recordedRow.foreground
                                     font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
@@ -1393,6 +1399,7 @@ Column {
                                     font.family: lexiconCountDigitFamily
                                     color: recordedRow.foreground
                                     font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
+                                    Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
                                     horizontalAlignment: Text.AlignRight
                                 }
                             }
