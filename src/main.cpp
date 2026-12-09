@@ -15,7 +15,7 @@
 #include "translator.h"
 
 namespace {
-class ToolbarFocusDismissal final : public QObject {
+class WindowInputObserver final : public QObject {
 protected:
     bool eventFilter(QObject *window, QEvent *event) override
     {
@@ -24,6 +24,9 @@ protected:
             if (press->button() == Qt::LeftButton)
                 QMetaObject::invokeMethod(window, "dismissToolbarFocus",
                                           Q_ARG(QVariant, QVariant(press->position())));
+        } else if (event->type() == QEvent::KeyPress || event->type() == QEvent::ShortcutOverride) {
+            if (window->metaObject()->indexOfMethod("dismissNavigationTooltip()") >= 0)
+                QMetaObject::invokeMethod(window, "dismissNavigationTooltip");
         }
         return false;
     }
@@ -88,7 +91,7 @@ int main(int argc, char *argv[])
     if (engine.rootObjects().isEmpty())
         return 1;
 
-    ToolbarFocusDismissal dismissFocus;
-    engine.rootObjects().constFirst()->installEventFilter(&dismissFocus);
+    WindowInputObserver inputObserver;
+    engine.rootObjects().constFirst()->installEventFilter(&inputObserver);
     return app.exec();
 }

@@ -101,8 +101,7 @@ ColumnLayout {
             wrapMode: Text.Wrap
         }
 
-        ComboBox {
-            ClickCursor {}
+        Dropdown {
             id: providerType
             Layout.fillWidth: true
             model: [qsTr("DeepSeek"), qsTr("Custom provider")]

@@ -91,8 +91,7 @@ Column {
     RowLayout {
         width: practice.width
 
-        ComboBox {
-            ClickCursor {}
+        Dropdown {
             id: exercisePicker
             visible: practice.exercises.length > 0
             Layout.fillWidth: true

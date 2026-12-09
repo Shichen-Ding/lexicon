@@ -7,6 +7,7 @@
         <file alias="Main.qml">Main.qml</file>
         <file>Mobile.qml</file>
         <file>HoverTip.qml</file>
+        <file>SidebarTooltip.qml</file>
         <file>WordLinkPreview.qml</file>
         <file>SelectableDefinition.qml</file>
         <file>SettingsScrollHint.qml</file>
@@ -15,6 +16,7 @@
         <file>SlidingSelection.qml</file>
         <file>ListReveal.qml</file>
         <file>NavigableList.qml</file>
+        <file>Dropdown.qml</file>
         <file>install-update.ps1</file>
         <file>UpdateProgress.qml</file>
         <file>ClickCursor.qml</file>

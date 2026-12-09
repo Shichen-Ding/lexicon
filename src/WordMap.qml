@@ -98,7 +98,7 @@ Column {
         width: parent.width
         visible: !map.creating
 
-        ComboBox {
+        Dropdown {
             Layout.fillWidth: true
             visible: map.families.length > 0
             model: map.families

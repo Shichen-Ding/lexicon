@@ -32,7 +32,9 @@ Column {
     function releaseToolbarFocusAt(item, position) {
         if (notebookSearch.activeFocus && !notebookSearch.contains(notebookSearch.mapFromItem(item, position)))
             notebookSearch.focus = false
-        if (order.activeFocus && !order.contains(order.mapFromItem(item, position)))
+        const popupContent = order.popup.visible ? order.popup.contentItem : null
+        if (order.activeFocus && !order.contains(order.mapFromItem(item, position))
+                && !(popupContent && popupContent.contains(popupContent.mapFromItem(item, position))))
             order.focus = false
     }
 
@@ -439,9 +441,9 @@ Column {
                 Layout.rightMargin: 7
             }
 
-            ComboBox {
-                ClickCursor {}
+            Dropdown {
                 id: order
+                objectName: "wordbookSort"
                 currentIndex: backend.wordbookSortOrder
                 onActivated: backend.wordbookSortOrder = currentIndex
                 visible: !notebook.compact
@@ -464,18 +466,8 @@ Column {
                     font: order.font
                 }
 
-                indicator: Image {
-                    x: order.mirrored ? order.indicatorInset : order.width - width - order.indicatorInset
-                    y: (order.height - height) / 2
-                    width: 12
-                    height: 6
-                    source: "qrc:/icons/sort-down.svg"
-                    layer.enabled: true
-                    layer.effect: MultiEffect {
-                        colorization: 1
-                        colorizationColor: theme.tintedGray("#e9e9ec", theme.accent)
-                    }
-                }
+                chevronSize: Qt.size(18, 18)
+                chevronInset: indicatorInset
 
                 contentItem: Label {
                     text: order.displayText
@@ -781,7 +773,7 @@ Column {
                             text: qsTr("Update download source")
                         }
 
-                        ComboBox {
+                        Dropdown {
                             Layout.fillWidth: true
                             Accessible.name: qsTr("Update download source")
                             model: [qsTr("GitHub"), qsTr("GH-Proxy mirror")]
@@ -857,8 +849,7 @@ Column {
                                 border.color: "#777781"
                             }
 
-                            ComboBox {
-                                ClickCursor {}
+                            Dropdown {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
                                 Accessible.name: qsTr("Accent color")

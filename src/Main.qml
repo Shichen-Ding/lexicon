@@ -340,6 +340,12 @@ ApplicationWindow {
         backend.search(word, source || "", contextMeaning || "", contextMeaning ? submittedSentence : "")
     }
 
+    function dismissNavigationTooltip() {
+        navigationTooltip.suppress()
+    }
+
+    onActiveChanged: if (!active) dismissNavigationTooltip()
+
     function dismissToolbarFocus(position) {
         if (currentPage === "dictionary" && sentenceMode) {
             if (sentenceInput.activeFocus && !sentenceField.contains(sentenceField.mapFromItem(null, position)))
@@ -512,11 +518,17 @@ ApplicationWindow {
                             Keys.onDownPressed: railItems.step(index, 1)
                             Keys.onReturnPressed: clicked()
 
-                            HoverTip {
-                                text: parent.text
-                                visible: parent.hovered || parent.visualFocus
+                            HoverHandler {
+                                acceptedDevices: PointerDevice.Mouse
+                                onHoveredChanged: {
+                                    if (hovered && win.active)
+                                        navigationTooltip.begin(railButton, railButton.text)
+                                    else
+                                        navigationTooltip.leave(railButton)
+                                }
                             }
                             onClicked: {
+                                navigationTooltip.suppress()
                                 if (modelData.page === "dictionary")
                                     win.focusSearch()
                                 else
@@ -576,12 +588,26 @@ ApplicationWindow {
                 icon.height: win.settingsIconSize
                 Accessible.name: qsTr("Settings")
                 hoverEnabled: true
-                HoverTip {
-                    text: parent.Accessible.name
-                    visible: parent.hovered || parent.visualFocus
+                HoverHandler {
+                    acceptedDevices: PointerDevice.Mouse
+                    onHoveredChanged: {
+                        if (hovered && win.active)
+                            navigationTooltip.begin(railSettings, railSettings.Accessible.name)
+                        else
+                            navigationTooltip.leave(railSettings)
+                    }
                 }
-                onClicked: notebook.openSettings()
+                onClicked: {
+                    navigationTooltip.suppress()
+                    notebook.openSettings()
+                }
             }
+        }
+
+        SidebarTooltip {
+            id: navigationTooltip
+            parent: win.contentItem
+            rail: navigationRail
         }
 
         ColumnLayout {
