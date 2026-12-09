@@ -1297,7 +1297,10 @@ Column {
                             }
                         }
                         highlighted: notebook.entry !== null && notebook.entry.word === listRow.modelData.word
-                        onClicked: notebook.selectedWord = listRow.modelData.word
+                        onClicked: {
+                            notebook.selectedWord = listRow.modelData.word
+                            wordList.forceActiveFocus(Qt.MouseFocusReason)
+                        }
                     }
                 }
             }
