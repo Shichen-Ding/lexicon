@@ -36,6 +36,8 @@ Column {
     }
 
     function openWord(word) {
+        if (goldOnly && !(sentenceCounts.get(word) >= goldThreshold))
+            goldOnly = false
         if (!matchingEntries.some(entry => entry.word === word))
             notebookSearch.clear()
         selectedWord = word
@@ -85,6 +87,7 @@ Column {
     readonly property var savedWords: savedEntries.map(entry => entry.word).sort()
     readonly property var sentenceCounts: new Map(savedEntries.map(entry => [entry.word,
         (entry.senses || []).reduce((total, sense) => total + (sense.sentences || []).length, 0)]))
+    property bool goldOnly: false
     readonly property int goldThreshold: 5
     readonly property int goldCount: Array.from(sentenceCounts.values())
         .filter(count => count >= goldThreshold).length
@@ -189,9 +192,14 @@ Column {
         return (start ? "…" : "") + highlightedText(text.slice(start))
     }
 
-    readonly property var matchingEntries: searchPattern
-        ? savedEntries.filter(entry => (searchWords && searchPattern.test(entry.word)) || matchingText(entry))
-        : savedEntries
+    readonly property var matchingEntries: {
+        const candidates = goldOnly
+            ? savedEntries.filter(entry => sentenceCounts.get(entry.word) >= goldThreshold)
+            : savedEntries
+        return searchPattern
+            ? candidates.filter(entry => (searchWords && searchPattern.test(entry.word)) || matchingText(entry))
+            : candidates
+    }
     readonly property bool sideBySide: !compact
     readonly property int wordListGap: 18
     readonly property real wordListWidth: Math.min(186, width * 0.32)
@@ -1059,9 +1067,11 @@ Column {
 
     Label {
         width: notebook.width
-        visible: !!notebook.searchPattern && !notebook.matchingEntries.length && notebook.savedEntries.length > 0
-        text: notebook.searchAnyField ? qsTr("No matching Wordbook entries.")
-            : qsTr("Choose at least one search field in the filter.")
+        visible: (!!notebook.searchPattern || notebook.goldOnly)
+            && !notebook.matchingEntries.length && notebook.savedEntries.length > 0
+        text: !notebook.searchAnyField && notebook.searchPattern
+            ? qsTr("Choose at least one search field in the filter.")
+            : notebook.goldOnly ? qsTr("No matching golden words.") : qsTr("No matching Wordbook entries.")
         wrapMode: Text.Wrap
     }
 
@@ -1071,7 +1081,7 @@ Column {
         height: Math.max(0, notebook.viewportHeight - y
             - (wordFormsStatus.visible ? wordFormsStatus.height + notebook.spacing : 0))
         columns: notebook.sideBySide ? 2 : 1
-        visible: notebook.entry !== null
+        visible: notebook.entry !== null || notebook.goldOnly
         columnSpacing: notebook.wordListGap
         rowSpacing: 12
 
@@ -1251,39 +1261,71 @@ Column {
                     anchors.fill: parent
                     anchors.leftMargin: 11
                     anchors.rightMargin: 11
-                    spacing: 5
+                    spacing: 3
 
                     Repeater {
                         model: [
-                            { icon: "trophy", label: qsTr("Gold"), count: notebook.goldCount, color: "#f7d77b" },
-                            { icon: "wordbook", label: qsTr("Total"), count: notebook.savedEntries.length, color: "#ffffff" }
+                            { filter: true, icon: "trophy", label: qsTr("Gold"), count: notebook.goldCount, color: "#f7d77b" },
+                            { filter: false, icon: "wordbook", label: qsTr("Total"), count: notebook.savedEntries.length, color: "#ffffff" }
                         ]
 
-                        RowLayout {
+                        AbstractButton {
+                            id: recordedRow
                             required property var modelData
+                            readonly property bool active: modelData.filter && notebook.goldOnly
+                            readonly property color foreground: active ? "#17171b" : modelData.color
+                            objectName: modelData.filter ? "goldCountFilter" : ""
                             Layout.fillWidth: true
-                            spacing: 8
+                            implicitHeight: contentItem.implicitHeight + topPadding + bottomPadding
+                            leftPadding: 4
+                            rightPadding: 4
+                            topPadding: 3
+                            bottomPadding: 3
+                            enabled: modelData.filter
+                            hoverEnabled: enabled
+                            checkable: modelData.filter
+                            checked: active
+                            text: modelData.label
+                            Accessible.name: modelData.filter
+                                ? qsTr("Show only golden words (%L1)").arg(modelData.count) : text
+                            onClicked: notebook.goldOnly = checked
 
-                            Image {
-                                source: "qrc:/icons/" + modelData.icon + ".svg"
-                                Layout.preferredWidth: 16
-                                Layout.preferredHeight: 16
-                                fillMode: Image.PreserveAspectFit
+                            background: Rectangle {
+                                radius: 3
+                                color: recordedRow.active ? recordedRow.modelData.color
+                                    : recordedRow.hovered ? "#24242a" : "transparent"
+                                border.color: recordedRow.visualFocus ? recordedRow.foreground : "transparent"
                             }
 
-                            Label {
-                                Layout.fillWidth: true
-                                text: modelData.label
-                                color: modelData.color
-                                font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
-                                wrapMode: Text.Wrap
-                            }
+                            contentItem: RowLayout {
+                                spacing: 8
 
-                            Label {
-                                text: qsTr("%L1").arg(modelData.count)
-                                color: modelData.color
-                                font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
-                                horizontalAlignment: Text.AlignRight
+                                Image {
+                                    source: "qrc:/icons/" + modelData.icon + ".svg"
+                                    Layout.preferredWidth: 16
+                                    Layout.preferredHeight: 16
+                                    fillMode: Image.PreserveAspectFit
+                                    layer.enabled: recordedRow.active
+                                    layer.effect: MultiEffect {
+                                        colorization: 1
+                                        colorizationColor: recordedRow.foreground
+                                    }
+                                }
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: modelData.label
+                                    color: recordedRow.foreground
+                                    font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
+                                    wrapMode: Text.Wrap
+                                }
+
+                                Label {
+                                    text: qsTr("%L1").arg(modelData.count)
+                                    color: recordedRow.foreground
+                                    font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
+                                    horizontalAlignment: Text.AlignRight
+                                }
                             }
                         }
                     }
@@ -1292,6 +1334,7 @@ Column {
         }
 
         WordCard {
+            visible: notebook.entry !== null
             sentenceEditors: notebook.sentenceEditors
             Layout.fillWidth: true
             Layout.fillHeight: true

@@ -47,7 +47,7 @@ int main(int argc, char *argv[])
 #endif
 
 #ifndef Q_OS_ANDROID
-    const int digits = QFontDatabase::addApplicationFont(":/fonts/LexiconPixelDigits.ttf");
+    const int digits = QFontDatabase::addApplicationFont(":/fonts/LexiconMonoDigits.ttf");
     const auto digitFamilies = QFontDatabase::applicationFontFamilies(digits);
     if (!digitFamilies.isEmpty()) {
         QFont font = app.font();

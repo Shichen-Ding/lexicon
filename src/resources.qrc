@@ -1,7 +1,7 @@
 <RCC>
     <qresource prefix="/">
-        <file>fonts/LexiconPixelDigits.ttf</file>
-        <file>fonts/PixelifySans-OFL.txt</file>
+        <file>fonts/LexiconMonoDigits.ttf</file>
+        <file>fonts/JetBrainsMono-OFL.txt</file>
         <file alias="icons/lexicon.svg">../pkgbuild/lexicon.svg</file>
         <file alias="Main.qml">Main.qml</file>
         <file>Mobile.qml</file>
