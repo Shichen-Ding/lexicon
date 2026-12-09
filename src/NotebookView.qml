@@ -1149,14 +1149,23 @@ Column {
                 readonly property int resultHeight: notebook.searchPattern ? 96 : 48
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                model: notebook.visible && height > 0 ? notebook.listRows : []
-                currentIndex: notebook.entry ? notebook.listRows.findIndex(row => row.word === notebook.entry.word) : -1
+                model: notebook.listRows
+                readonly property int selectionIndex: notebook.entry
+                    ? notebook.listRows.findIndex(row => row.word === notebook.entry.word) : -1
+
+                function syncSelection() {
+                    currentIndex = selectionIndex
+                }
+
+                onSelectionIndexChanged: syncSelection()
+                onModelChanged: Qt.callLater(syncSelection)
                 onCurrentItemChanged: Qt.callLater(wordList.reveal.showItem)
+                onVisibleChanged: if (visible) Qt.callLater(wordList.reveal.showItem)
 
                 highlight: Rectangle {
                     objectName: "wordSelectionLine"
                     readonly property Item row: wordList.currentItem
-                    visible: row?.selectionVisible ?? false
+                    visible: !!row?.selectionVisible && row.modelData.word === notebook.entry?.word
                     x: row?.selectionX ?? 0
                     y: row ? row.y + row.selectionY : 0
                     width: 3
@@ -1166,7 +1175,7 @@ Column {
                     color: row?.selectionColor ?? "transparent"
 
                     Behavior on y {
-                        enabled: wordList.reveal.motionEnabled && !!wordList.highlightItem?.visible
+                        enabled: wordList.reveal.motionEnabled && wordList.visible
                         NumberAnimation { duration: 190; easing.type: Easing.OutCubic }
                     }
                 }
