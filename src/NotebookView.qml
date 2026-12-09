@@ -1119,6 +1119,25 @@ Column {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 model: notebook.visible && height > 0 ? notebook.listRows : []
+                currentIndex: notebook.entry ? notebook.listRows.findIndex(row => row.word === notebook.entry.word) : -1
+                highlightFollowsCurrentItem: false
+                highlight: Rectangle {
+                    objectName: "wordSelectionLine"
+                    readonly property Item row: wordList.currentItem
+                    visible: row?.selectionVisible ?? false
+                    x: row?.selectionX ?? 0
+                    y: row ? row.y + row.selectionY : 0
+                    width: 3
+                    height: row?.selectionHeight ?? 0
+                    radius: 1
+                    z: 2
+                    color: row?.selectionColor ?? "transparent"
+
+                    Behavior on y {
+                        enabled: backend.animationsEnabled && wordList.highlightItem?.visible
+                        NumberAnimation { duration: 190; easing.type: Easing.OutCubic }
+                    }
+                }
                 ScrollBar.vertical: ScrollBar {}
 
                 delegate: Column {
@@ -1126,6 +1145,12 @@ Column {
                     required property var modelData
                     required property int index
                     width: ListView.view.width
+                    readonly property bool selectionVisible: wordItem.visible
+                    readonly property real selectionX: Math.max(1, (wordItem.leftPadding - 3) / 2)
+                    readonly property real selectionY: wordItem.y + wordItem.contentItem.y + listContent.y
+                        + (listHeadword.height - selectionHeight) / 2
+                    readonly property real selectionHeight: Math.max(28, listHeadword.height + 6)
+                    readonly property color selectionColor: wordItem.headwordColor
 
                     Item {
                         id: rarityHeading
@@ -1239,17 +1264,6 @@ Column {
                                     elide: Text.ElideRight
                                 }
                             }
-                        }
-                        Rectangle {
-                            anchors.left: parent.left
-                            anchors.leftMargin: Math.max(1, (wordItem.leftPadding - width) / 2)
-                            y: wordItem.contentItem.y + listContent.y + listHeadword.y
-                               + (listHeadword.height - height) / 2
-                            width: 3
-                            height: Math.max(28, listHeadword.height + 6)
-                            radius: 1
-                            color: wordItem.headwordColor
-                            visible: wordItem.highlighted
                         }
                         highlighted: notebook.entry !== null && notebook.entry.word === listRow.modelData.word
                         onClicked: notebook.selectedWord = listRow.modelData.word
