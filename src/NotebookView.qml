@@ -77,8 +77,9 @@ Column {
     property bool searchWords: true
     property bool searchDefinitions: true
     property bool searchSentences: true
-    readonly property bool searchAllFields: searchWords && searchDefinitions && searchSentences
-    readonly property bool searchAnyField: searchWords || searchDefinitions || searchSentences
+    property bool searchTags: true
+    readonly property bool searchAllFields: searchWords && searchDefinitions && searchSentences && searchTags
+    readonly property bool searchAnyField: searchWords || searchDefinitions || searchSentences || searchTags
 
     readonly property var savedEntries: Array.from(backend.notebook)
     readonly property var savedWords: savedEntries.map(entry => entry.word).sort()
@@ -140,6 +141,18 @@ Column {
                 const sentence = (sense.sentences || []).find(text => searchPattern.test(text))
                 if (sentence)
                     return sentence
+            }
+        }
+        if (searchTags) {
+            const family = (entry.families || []).find(name => searchPattern.test(name))
+            if (family)
+                return family
+            frequencyRevision
+            const share = backend.wordFrequency(entry.word)
+            if (share > 0 || Frequency.isPhrase(entry.word)) {
+                const rarity = Frequency.label(Frequency.tier(entry.word, share))
+                if (searchPattern.test(rarity))
+                    return rarity
             }
         }
         return ""
@@ -382,6 +395,12 @@ Column {
                             text: qsTr("Saved sentences")
                             checked: notebook.searchSentences
                             onToggled: notebook.searchSentences = checked
+                        }
+                        SettingsCheckBox {
+                            Layout.fillWidth: true
+                            text: qsTr("Tag")
+                            checked: notebook.searchTags
+                            onToggled: notebook.searchTags = checked
                         }
                     }
                 }
