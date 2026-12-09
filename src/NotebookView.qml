@@ -1253,8 +1253,8 @@ Column {
 
                     Repeater {
                         model: [
-                            { icon: "wordbook", label: qsTr("Total recorded: %L1").arg(notebook.savedEntries.length), color: "#ffffff" },
-                            { icon: "trophy", label: qsTr("Gold: %L1").arg(notebook.goldCount), color: "#f7d77b" }
+                            { icon: "trophy", label: qsTr("Gold"), count: notebook.goldCount, color: "#f7d77b" },
+                            { icon: "wordbook", label: qsTr("Total"), count: notebook.savedEntries.length, color: "#ffffff" }
                         ]
 
                         RowLayout {
@@ -1275,6 +1275,13 @@ Column {
                                 color: modelData.color
                                 font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
                                 wrapMode: Text.Wrap
+                            }
+
+                            Label {
+                                text: qsTr("%L1").arg(modelData.count)
+                                color: modelData.color
+                                font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
+                                horizontalAlignment: Text.AlignRight
                             }
                         }
                     }
