@@ -940,6 +940,13 @@ void Backend::verifySpellingCandidates(const QString &word, QStringList candidat
     std::stable_partition(sources.begin(), sources.end(), [this](const auto &source) {
         return source.id == m_source;
     });
+    const auto savedIndex = notebookWordIndex(m_savedRecords, candidate);
+    if (savedIndex >= 0) {
+        const auto savedSource = m_savedRecords.at(savedIndex).toMap().value("source").toString();
+        std::stable_partition(sources.begin(), sources.end(), [&savedSource](const auto &source) {
+            return source.id == savedSource;
+        });
+    }
     const auto answers = std::make_shared<QMap<QString, QVariantList>>();
     for (const auto &source : sources) {
         QNetworkRequest lookup{QUrl(Dictionary::url(source.id, candidate))};
