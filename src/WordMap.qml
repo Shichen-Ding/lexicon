@@ -24,8 +24,8 @@ Column {
 
     PageHeading {
         width: parent.width
-        page: "wordbook"
-        title: qsTr("Wordbook - Map")
+        page: "wordmap"
+        title: qsTr("Wordmap")
     }
 
     TabBar {

@@ -24,7 +24,7 @@ ApplicationWindow {
     readonly property int navigationRailWidth: 60
     readonly property bool compact: width - navigationRailWidth < 560
     readonly property bool shortWindow: height < 460
-    readonly property int navigationButtonSize: 48
+    readonly property int navigationButtonSize: shortWindow ? 44 : 48
     readonly property int navigationIconSize: 32
     readonly property int settingsIconSize: 24
     readonly property int pageMargin: compact ? 16 : 28
@@ -417,64 +417,38 @@ ApplicationWindow {
                     model: [
                         { page: "dictionary", label: qsTr("Dictionary") },
                         { page: "wordbook", label: qsTr("Wordbook") },
+                        { page: "wordmap", label: qsTr("Wordmap") },
                         { page: "notepad", label: qsTr("Notepad") },
                         { page: "calendar", label: qsTr("Activity Calendar") }
                     ]
 
-                    Column {
+                    Button {
                         required property var modelData
+                        readonly property bool selected: win.currentPage === modelData.page
 
-                        Button {
-                            ClickCursor {}
-                            width: win.navigationButtonSize
-                            height: win.navigationButtonSize
-                            padding: 6
-                            text: modelData.label
-                            display: AbstractButton.IconOnly
-                            hoverEnabled: true
-                            readonly property bool selected: win.currentPage === modelData.page
-                                || (modelData.page === "wordbook" && win.currentPage === "wordmap")
-                            flat: true
-                            icon.source: "qrc:/icons/" + modelData.page + (selected ? "-filled.svg" : ".svg")
-                            icon.color: selected ? win.accentColor : theme.tintedGray("#b8b8c4", theme.accent)
-                            icon.width: win.navigationIconSize
-                            icon.height: win.navigationIconSize
-                            Accessible.name: modelData.label
+                        ClickCursor {}
+                        width: win.navigationButtonSize
+                        height: win.navigationButtonSize
+                        padding: 6
+                        text: modelData.label
+                        display: AbstractButton.IconOnly
+                        hoverEnabled: true
+                        flat: true
+                        icon.source: "qrc:/icons/" + modelData.page + (selected ? "-filled.svg" : ".svg")
+                        icon.color: selected ? win.accentColor : theme.tintedGray("#b8b8c4", theme.accent)
+                        icon.width: win.navigationIconSize
+                        icon.height: win.navigationIconSize
+                        Accessible.name: modelData.label
 
-                            HoverTip {
-                                text: parent.text
-                                visible: parent.hovered || parent.visualFocus
-                            }
-                            onClicked: {
-                                if (modelData.page === "dictionary")
-                                    win.focusSearch()
-                                else
-                                    win.currentPage = modelData.page
-                            }
+                        HoverTip {
+                            text: parent.text
+                            visible: parent.hovered || parent.visualFocus
                         }
-
-                        Repeater {
-                            model: modelData.page === "wordbook"
-                                && (win.currentPage === "wordbook" || win.currentPage === "wordmap")
-                                ? [
-                                    { page: "wordbook", label: qsTr("List") },
-                                    { page: "wordmap", label: qsTr("Map") }
-                                ] : []
-
-                            ToolButton {
-                                required property var modelData
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                width: win.navigationButtonSize
-                                height: 24
-                                padding: 0
-                                text: modelData.label
-                                font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
-                                font.bold: win.currentPage === modelData.page
-                                Material.foreground: win.currentPage === modelData.page ? win.accentColor : "#b8b8c4"
-                                Accessible.name: modelData.label
-                                ClickCursor {}
-                                onClicked: win.currentPage = modelData.page
-                            }
+                        onClicked: {
+                            if (modelData.page === "dictionary")
+                                win.focusSearch()
+                            else
+                                win.currentPage = modelData.page
                         }
                     }
                 }
