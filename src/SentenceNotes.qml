@@ -189,6 +189,7 @@ Column {
                 Text {
                     Layout.fillWidth: true
                     id: sentenceText
+                    font.family: lexiconTextFamily
                     text: notes.wordsBySentence ? notes.linkedSentence(savedSentence.modelData)
                                                 : qsTr("“%1”").arg(savedSentence.modelData)
                     textFormat: notes.wordsBySentence ? Text.StyledText : Text.PlainText
@@ -367,6 +368,7 @@ Column {
 
             TextArea {
                 id: sentence
+                font.family: lexiconTextFamily
                 width: notes.width
                 placeholderText: qsTr("Paste or type a source sentence")
                 Accessible.name: editor.original.length ? qsTr("Edit sentence") : placeholderText

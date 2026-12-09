@@ -9,6 +9,11 @@ function windowFontScale(width, height) {
     return Math.max(minimumWindowScale, Math.min(widthScale, heightScale))
 }
 
+function emphasizedNumber(family, value) {
+    const escaped = String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    return escaped.replace(/[0-9]+/g, digits => '<font face="' + family + '">' + digits + '</font>')
+}
+
 function scaled(size, percent, window) {
     const preferredSize = Math.round(size * percent / 100)
     const scale = window?.responsiveFontScale ?? 1

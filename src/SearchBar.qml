@@ -108,6 +108,7 @@ Item {
 
         TextField {
             id: input
+            font.family: lexiconTextFamily
             anchors.left: root.compact ? magnifier.right : prefix.right
             anchors.leftMargin: root.compact ? 12 : 8
             anchors.right: clearButton.visible ? clearButton.left : parent.right

@@ -46,8 +46,15 @@ int main(int argc, char *argv[])
     app.setWindowIcon(QIcon::fromTheme("lexicon"));
 #endif
 
+    const QString textFamily = app.font().family();
+    QString countDigitFamily = textFamily;
 #ifndef Q_OS_ANDROID
-    const int digits = QFontDatabase::addApplicationFont(":/fonts/LexiconMonoDigits.ttf");
+    const int counts = QFontDatabase::addApplicationFont(":/fonts/LexiconMonoDigits.ttf");
+    const auto countFamilies = QFontDatabase::applicationFontFamilies(counts);
+    if (!countFamilies.isEmpty())
+        countDigitFamily = countFamilies.first();
+
+    const int digits = QFontDatabase::addApplicationFont(":/fonts/LexiconMonoStandardDigits.ttf");
     const auto digitFamilies = QFontDatabase::applicationFontFamilies(digits);
     if (!digitFamilies.isEmpty()) {
         QFont font = app.font();
@@ -70,6 +77,8 @@ int main(int argc, char *argv[])
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
     engine.rootContext()->setContextProperty("translator", &translator);
     engine.rootContext()->setContextProperty("theme", &theme);
+    engine.rootContext()->setContextProperty("lexiconTextFamily", textFamily);
+    engine.rootContext()->setContextProperty("lexiconCountDigitFamily", countDigitFamily);
     engine.rootContext()->setContextProperty("backend", &backend);
 #if defined(Q_OS_ANDROID) || defined(LEXICON_MOBILE)
     engine.load(QUrl("qrc:/Mobile.qml"));

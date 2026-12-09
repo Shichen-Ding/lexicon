@@ -93,7 +93,9 @@ Column {
 
     Label {
         width: parent.width
-        text: qsTr("%1 word records or updates in the last 53 weeks").arg(calendar.total)
+        text: qsTr("%1 word records or updates in the last 53 weeks")
+            .arg(Typography.emphasizedNumber(lexiconCountDigitFamily, calendar.total))
+        textFormat: Text.StyledText
         wrapMode: Text.Wrap
         font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
     }
@@ -156,11 +158,12 @@ Column {
                     HoverHandler { id: dayHover }
                     TapHandler {
                         onTapped: calendar.selectedDay = qsTr("%1 · %2 words")
-                            .arg(parent.modelData.label).arg(parent.modelData.count)
+                            .arg(parent.modelData.label).arg(Typography.emphasizedNumber(lexiconCountDigitFamily, parent.modelData.count))
                     }
                     HoverTip {
                         visible: dayHover.hovered && !graph.moving
-                        text: qsTr("%1 · %2 words").arg(parent.modelData.label).arg(parent.modelData.count)
+                        text: qsTr("%1 · %2 words").arg(parent.modelData.label)
+                            .arg(Typography.emphasizedNumber(lexiconCountDigitFamily, parent.modelData.count))
                     }
                 }
             }
@@ -170,6 +173,7 @@ Column {
     Label {
         width: parent.width
         text: calendar.selectedDay
+        textFormat: Text.StyledText
         visible: text.length > 0
         wrapMode: Text.Wrap
     }

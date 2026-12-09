@@ -166,6 +166,7 @@ Column {
 
     TextField {
         id: search
+        font.family: lexiconTextFamily
         width: parent.width
         visible: map.creating || !!map.activeFamily
         placeholderText: map.creating

@@ -311,6 +311,7 @@ Column {
 
             TextField {
                 id: notebookSearch
+                font.family: lexiconTextFamily
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 Layout.preferredWidth: notebook.width * (notebook.compact ? 0.65 : 0.42)
@@ -1322,6 +1323,7 @@ Column {
 
                                 Label {
                                     text: qsTr("%L1").arg(modelData.count)
+                                    font.family: lexiconCountDigitFamily
                                     color: recordedRow.foreground
                                     font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
                                     horizontalAlignment: Text.AlignRight

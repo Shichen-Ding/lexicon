@@ -131,7 +131,9 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 text: qsTr("Lexicon %1 is available. You're using %2.")
-                    .arg(updateCard.version).arg(Qt.application.version)
+                    .arg(Typography.emphasizedNumber(lexiconCountDigitFamily, updateCard.version))
+                    .arg(Typography.emphasizedNumber(lexiconCountDigitFamily, Qt.application.version))
+                textFormat: Text.StyledText
                 wrapMode: Text.Wrap
             }
 
@@ -186,7 +188,7 @@ ApplicationWindow {
         width: Math.min(540, parent.width - 24)
         height: Math.min(420, parent.height - 24)
         modal: true
-        title: qsTr("What’s new in Lexicon %1").arg(Qt.application.version)
+        title: qsTr("What’s new in Lexicon %1").arg(Typography.emphasizedNumber(lexiconCountDigitFamily, Qt.application.version))
         standardButtons: Dialog.Close
         onClosed: backend.dismissWhatsNew()
 
@@ -525,6 +527,7 @@ ApplicationWindow {
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             text: Qt.application.version
+                            font.family: lexiconCountDigitFamily
                             color: win.textSecondary
                             font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
                         }
