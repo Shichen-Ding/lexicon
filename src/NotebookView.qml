@@ -1340,7 +1340,7 @@ Column {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                readonly property int horizontalPadding: 16
+                readonly property int horizontalPadding: 12
                 readonly property real verticalPadding: 9.6
                 height: recordedContent.implicitHeight + 2 * verticalPadding
                 radius: 5
