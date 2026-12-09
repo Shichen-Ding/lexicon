@@ -18,6 +18,8 @@ Column {
     readonly property color deleteColor: "#ff777e"
     signal lookupRequested(string word)
     signal wordLinkActivated(string word)
+    signal familyRequested(string family)
+    signal startFamilyRequested(string word)
 
     function confirmDelete(word) {
         deleteDialog.showFor(word)
@@ -1160,6 +1162,8 @@ Column {
             onLookupRequested: (word) => notebook.lookupRequested(word)
             onDeleteRequested: (word) => notebook.confirmDelete(word)
             onWordLinkActivated: (word) => notebook.wordLinkActivated(word)
+            onFamilyRequested: (family) => notebook.familyRequested(family)
+            onStartFamilyRequested: (word) => notebook.startFamilyRequested(word)
         }
     }
 

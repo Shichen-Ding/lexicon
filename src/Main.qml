@@ -250,12 +250,26 @@ ApplicationWindow {
                 linkSignature: notebook.linkSignature
                 onWordLinkActivated: (word) => linkedWordDrawer.showWord(word)
                 onDeleteRequested: (word) => notebook.confirmDelete(word)
+                onFamilyRequested: (family) => win.openWordFamily(family)
+                onStartFamilyRequested: (word) => win.startWordFamily(word)
                 onLookupRequested: (word) => {
                     linkedWordDrawer.close()
                     win.lookup(word)
                 }
             }
         }
+    }
+
+    function openWordFamily(family) {
+        linkedWordDrawer.close()
+        currentPage = "wordmap"
+        wordMap.openFamily(family)
+    }
+
+    function startWordFamily(word) {
+        linkedWordDrawer.close()
+        currentPage = "wordmap"
+        wordMap.startFamily(word)
     }
 
     function setSentenceMode(active) {
@@ -803,6 +817,8 @@ ApplicationWindow {
                         visible: win.currentPage === "wordbook"
                         onLookupRequested: (word) => win.lookup(word)
                         onWordLinkActivated: (word) => notebook.openWord(word)
+                        onFamilyRequested: (family) => win.openWordFamily(family)
+                        onStartFamilyRequested: (word) => win.startWordFamily(word)
                     }
 
                     WordMap {
@@ -812,7 +828,6 @@ ApplicationWindow {
                         y: 8
                         visible: win.currentPage === "wordmap"
                         entries: visible ? notebook.savedEntries : []
-                        linkTargets: notebook.linkTargets
                         onWordRequested: (word) => {
                             win.currentPage = "wordbook"
                             notebook.openWord(word)

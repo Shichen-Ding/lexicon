@@ -306,6 +306,30 @@ private slots:
         QVERIFY(!backend.preferUpdateMirror());
     }
 
+    void wordFamiliesSurviveWordEditsAndImports()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        QVERIFY(backend.saveSentence("waddle", "verb", "To walk with short steps", "They waddle."));
+        QVERIFY(backend.saveSentence("trudge", "verb", "To walk slowly", "We trudge."));
+        QCOMPARE(backend.setWordFamily("waddle", " Walk ", true), QString("Walk"));
+        QCOMPARE(backend.setWordFamily("trudge", "walk", true), QString("Walk"));
+        QVERIFY(backend.setWordFamily("unknown", "Walk", true).isEmpty());
+        QVERIFY(backend.saveSentence("waddle", "verb", "To walk with short steps", "I waddle too."));
+        const auto backup = QUrl::fromLocalFile(dir.filePath("export.json"));
+        QVERIFY(backend.exportNotebook(backup, backend.notebook()));
+
+        Backend reopened(dir.path());
+        for (const auto &entry : reopened.notebook())
+            QCOMPARE(entry.toMap().value("families").toStringList(), QStringList{"Walk"});
+        QCOMPARE(reopened.setWordFamily("waddle", "Motion", true), QString("Motion"));
+        QVERIFY(reopened.importNotebook(backup));
+        const auto categories = reopened.notebook().first().toMap().value("families").toStringList();
+        QCOMPARE(categories, (QStringList{"Walk", "Motion"}));
+        QVERIFY(!reopened.setWordFamily("waddle", "walk", false).isEmpty());
+        QCOMPARE(reopened.notebook().first().toMap().value("families").toStringList(), QStringList{"Motion"});
+    }
+
     void backendReadsHistory()
     {
         QTemporaryDir dir;

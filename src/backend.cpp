@@ -1947,6 +1947,16 @@ bool Backend::validNotebook(const QVariantList &entries)
             || entry.value("word").toString().simplified().isEmpty()
             || (entry.contains("senses") && entry.value("senses").typeId() != QMetaType::QVariantList))
             return false;
+        if (entry.contains("families")) {
+            const auto families = entry.value("families");
+            if (families.typeId() != QMetaType::QVariantList && families.typeId() != QMetaType::QStringList)
+                return false;
+            for (const auto &family : families.toList()) {
+                if (family.typeId() != QMetaType::QString || family.toString().simplified().isEmpty()
+                    || family.toString().size() > 64)
+                    return false;
+            }
+        }
         for (const auto &senseValue : entry.value("senses").toList()) {
             const auto sense = senseValue.toMap();
             if (sense.value("definition").typeId() != QMetaType::QString
@@ -2031,6 +2041,13 @@ bool Backend::importNotebook(const QUrl &source)
             }
             if (!activityDates.isEmpty())
                 entry["activityDates"] = activityDates;
+            auto families = entry.value("families").toStringList();
+            for (const auto &family : imported.value("families").toStringList()) {
+                if (!families.contains(family, Qt::CaseInsensitive))
+                    families.append(family);
+            }
+            if (!families.isEmpty())
+                entry["families"] = families;
             for (auto field = imported.cbegin(); field != imported.cend(); ++field) {
                 if (!entry.contains(field.key()))
                     entry.insert(field.key(), field.value());
@@ -2073,6 +2090,49 @@ bool Backend::renameNotebookWord(const QString &word, const QString &replacement
         updated.prepend(entry);
         return true;
     });
+}
+
+QString Backend::setWordFamily(const QString &word, const QString &family, bool member)
+{
+    QString name = family.simplified();
+    if (name.isEmpty() || name.size() > 64)
+        return {};
+
+    const bool saved = updateNotebook([&](QVariantList &entries) {
+        const auto index = notebookWordIndex(entries, word.simplified());
+        if (index < 0)
+            return false;
+        auto entry = entries.at(index).toMap();
+        if (member && !hasRecordedSentences(entry.value("senses").toList()))
+            return false;
+        auto families = entry.value("families").toStringList();
+        const auto matches = [&name](const QString &candidate) {
+            return candidate.compare(name, Qt::CaseInsensitive) == 0;
+        };
+        if (member) {
+            if (families.contains(name, Qt::CaseInsensitive))
+                return true;
+            for (const auto &record : std::as_const(entries)) {
+                const auto existing = record.toMap().value("families").toStringList();
+                const auto match = std::find_if(existing.cbegin(), existing.cend(), matches);
+                if (match != existing.cend()) {
+                    name = *match;
+                    break;
+                }
+            }
+            families.append(name);
+        } else {
+            if (!families.removeIf(matches))
+                return true;
+        }
+        if (families.isEmpty())
+            entry.remove("families");
+        else
+            entry["families"] = families;
+        entries[index] = entry;
+        return true;
+    });
+    return saved ? name : QString{};
 }
 
 bool Backend::deleteNotebookWord(const QString &word)

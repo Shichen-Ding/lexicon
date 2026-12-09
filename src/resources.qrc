@@ -13,7 +13,6 @@
         <file>ClickCursor.qml</file>
         <file>PageHeading.qml</file>
         <file>WordMap.qml</file>
-        <file>WordGroups.js</file>
         <file>Typography.js</file>
         <file>icons/cloud.svg</file>
         <file>icons/folder.svg</file>

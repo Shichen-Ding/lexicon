@@ -190,6 +190,7 @@ public:
     Q_INVOKABLE bool exportNotebook(const QUrl &destination, const QVariantList &entries) const;
     Q_INVOKABLE bool renameNotebookWord(const QString &word, const QString &replacement);
     Q_INVOKABLE bool deleteNotebookWord(const QString &word);
+    Q_INVOKABLE QString setWordFamily(const QString &word, const QString &family, bool member);
 
 signals:
     void resultChanged();

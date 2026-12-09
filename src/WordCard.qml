@@ -16,6 +16,9 @@ Rectangle {
     signal lookupRequested(string word)
     signal deleteRequested(string word)
     signal wordLinkActivated(string word)
+    signal familyRequested(string family)
+    signal startFamilyRequested(string word)
+    readonly property var families: entry?.families ?? []
 
     color: "#17171b"
     border.color: frequencyBadge.visible ? frequencyBadge.tagColor : "#2a2a33"
@@ -54,17 +57,53 @@ Rectangle {
 
             RowLayout {
                 width: parent.width
-                visible: frequencyBadge.visible || encounteredDate.text.length > 0
+                visible: frequencyBadge.visible || card.families.length > 0 || encounteredDate.text.length > 0
                 spacing: 8
 
-                FrequencyBadge {
-                    id: frequencyBadge
-                    word: card.visible && card.entry ? card.entry.word : ""
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 5
+
+                    FrequencyBadge {
+                        id: frequencyBadge
+                        word: card.visible && card.entry ? card.entry.word : ""
+                    }
+
+                    Repeater {
+                        model: card.families
+
+                        AbstractButton {
+                            id: familyTag
+                            required property string modelData
+                            text: modelData
+                            Accessible.name: qsTr("Open %1 family").arg(modelData)
+                            horizontalPadding: 8
+                            verticalPadding: 4
+                            hoverEnabled: true
+                            width: Math.min(implicitWidth, parent.width)
+                            font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
+                            ClickCursor {}
+                            contentItem: Label {
+                                text: familyTag.text
+                                textFormat: Text.PlainText
+                                font: familyTag.font
+                                color: theme.accent
+                                elide: Text.ElideRight
+                            }
+                            background: Rectangle {
+                                radius: 5
+                                color: Qt.alpha(theme.accent, familyTag.hovered ? 0.22 : 0.12)
+                                border.color: theme.accent
+                                border.width: familyTag.visualFocus ? 2 : 1
+                            }
+                            onClicked: card.familyRequested(modelData)
+                        }
+                    }
                 }
 
                 Label {
                     id: encounteredDate
-                    Layout.fillWidth: true
+                    Layout.preferredWidth: Math.min(implicitWidth, entryContent.width * 0.42)
                     Layout.minimumWidth: 0
                     text: card.entry ? card.dateLabel(card.entry.created, qsTr("Encountered %1")) : ""
                     horizontalAlignment: Text.AlignRight
@@ -101,6 +140,14 @@ Rectangle {
                         font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
                         horizontalPadding: 7
                         onClicked: card.lookupRequested(card.entry.word)
+                    }
+
+                    ToolButton {
+                        ClickCursor {}
+                        text: qsTr("Start family")
+                        font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
+                        horizontalPadding: 7
+                        onClicked: card.startFamilyRequested(card.entry.word)
                     }
 
                     ToolButton {
