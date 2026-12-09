@@ -895,6 +895,16 @@ Column {
                             text: qsTr("Default")
                             color: backend.fontSizePercent === 100 ? theme.accent : "#9898a2"
                         }
+
+                        Switch {
+                            objectName: "animationsSwitch"
+                            ClickCursor {}
+                            Layout.topMargin: 8
+                            text: qsTr("Animations")
+                            Accessible.description: qsTr("Animate changes between words.")
+                            checked: backend.animationsEnabled
+                            onToggled: backend.animationsEnabled = checked
+                        }
                     }
                 }
             }

@@ -224,6 +224,20 @@ private slots:
         QCOMPARE(Backend(dir.path()).wordbookSortOrder(), 1);
     }
 
+    void animationsPreferenceSurvivesRestart()
+    {
+        QTemporaryDir dir;
+        {
+            Backend backend(dir.path());
+            QVERIFY(backend.animationsEnabled());
+            backend.setAnimationsEnabled(false);
+        }
+        Backend reopened(dir.path());
+        QVERIFY(!reopened.animationsEnabled());
+        reopened.setAnimationsEnabled(true);
+        QVERIFY(Backend(dir.path()).animationsEnabled());
+    }
+
     void backendRemembersTheSource()
     {
         QTemporaryDir dir;

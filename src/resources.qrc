@@ -11,6 +11,7 @@
         <file>SelectableDefinition.qml</file>
         <file>SettingsScrollHint.qml</file>
         <file>WordCard.qml</file>
+        <file>WordTransition.qml</file>
         <file>install-update.ps1</file>
         <file>UpdateProgress.qml</file>
         <file>ClickCursor.qml</file>

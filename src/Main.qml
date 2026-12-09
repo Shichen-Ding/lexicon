@@ -922,6 +922,22 @@ ApplicationWindow {
 
                     Column {
                         id: contentColumn
+                        transformOrigin: Item.TopLeft
+
+                        WordTransition {
+                            id: dictionaryTransition
+                            surface: contentColumn
+                            word: ""
+                            readonly property string resultWord:
+                                backend.status === "found" || backend.status === "missing" || win.sentenceFallback
+                                    ? backend.word : ""
+
+                            onResultWordChanged: Qt.callLater(syncResultWord)
+
+                            function syncResultWord() {
+                                dictionaryTransition.word = resultWord
+                            }
+                        }
                         width: Math.min(720, page.width - 2 * win.pageMargin)
                         x: (page.width - width) / 2
                         y: 8

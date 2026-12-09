@@ -32,6 +32,7 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantList entries READ entries NOTIFY resultChanged)
     Q_PROPERTY(int wordbookSortOrder READ wordbookSortOrder WRITE setWordbookSortOrder NOTIFY wordbookSortOrderChanged)
     Q_PROPERTY(int fontSizePercent READ fontSizePercent WRITE setFontSizePercent NOTIFY fontSizePercentChanged)
+    Q_PROPERTY(bool animationsEnabled READ animationsEnabled WRITE setAnimationsEnabled NOTIFY animationsEnabledChanged)
     Q_PROPERTY(QString accentOverride READ accentOverride WRITE setAccentOverride NOTIFY accentOverrideChanged)
     Q_PROPERTY(QString source READ source WRITE setSource NOTIFY sourceChanged)
     Q_PROPERTY(QString sourceName READ sourceName NOTIFY sourceChanged)
@@ -132,6 +133,8 @@ public:
     void setWordbookSortOrder(int order);
     int fontSizePercent() const { return m_fontSizePercent; }
     void setFontSizePercent(int percent);
+    bool animationsEnabled() const { return m_animationsEnabled; }
+    void setAnimationsEnabled(bool enabled);
     QString accentOverride() const { return m_accentOverride; }
     void setAccentOverride(const QString &color);
     void setSource(const QString &source);
@@ -198,6 +201,7 @@ signals:
     void sourceChanged();
     void enabledSourcesChanged();
     void fontSizePercentChanged();
+    void animationsEnabledChanged();
     void accentOverrideChanged();
     void wordbookSortOrderChanged();
     void suggestionsChanged();
@@ -320,6 +324,7 @@ private:
     };
     QHash<QString, SyncResolution> m_syncResolutions;
     int m_fontSizePercent = 100;
+    bool m_animationsEnabled = true;
     QString m_accentOverride;
     int m_wordbookSortOrder = 0;
     QString m_source = "wiktionary";

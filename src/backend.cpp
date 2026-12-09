@@ -2270,6 +2270,15 @@ void Backend::setFontSizePercent(int percent)
     emit fontSizePercentChanged();
 }
 
+void Backend::setAnimationsEnabled(bool enabled)
+{
+    if (m_animationsEnabled == enabled)
+        return;
+    m_animationsEnabled = enabled;
+    saveState();
+    emit animationsEnabledChanged();
+}
+
 void Backend::setAccentOverride(const QString &color)
 {
     const QString normalized = color.trimmed().toUpper();
@@ -2299,6 +2308,7 @@ void Backend::loadState()
     const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
 
     m_automaticUpdates = root.value("automaticUpdates").toBool();
+    m_animationsEnabled = root.value("animationsEnabled").toBool(true);
     const int sortOrder = root.value("wordbookSortOrder").toInt();
     if (sortOrder >= 0 && sortOrder <= 4)
         m_wordbookSortOrder = sortOrder;
@@ -2346,6 +2356,7 @@ void Backend::saveState()
         {"disabledDictionaries", QJsonArray::fromStringList(m_disabledSources.values())},
         {"accentOverride", m_accentOverride},
         {"fontSizePercent", m_fontSizePercent},
+        {"animationsEnabled", m_animationsEnabled},
         {"wordbookSortOrder", m_wordbookSortOrder},
         {"history", QJsonArray::fromStringList(m_history)},
         {"recentLookups", m_historyState},
